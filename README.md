@@ -14,14 +14,105 @@ Mulai dari [AGENTS.md](AGENTS.md). Berkas itu merangkum proyek, status, dan atur
 - MariaDB 10.4 atau MySQL 8
 - Pest 4 untuk pengujian, Pint untuk format kode
 
-## Menjalankan di lokal
+## Pemasangan di komputer lokal
 
-1. Salin `.env.example` menjadi `.env`, lalu `php artisan key:generate`.
-2. Buat dua basis data kosong: `dss` dan `dss_test` (utf8mb4).
-3. `composer install`, lalu `php artisan migrate`.
-4. `php artisan db:seed` membuat empat akun demo (admin@spk.test, manajer@spk.test, supervisor@spk.test, pimpinan@spk.test, kata sandi `password`). Ganti kata sandi ini sebelum dipasang di server.
-5. `php artisan serve --port=8001`, buka `http://localhost:8001/admin`.
-6. Uji: `php artisan test --compact`. Format: `vendor/bin/pint --dirty`.
+### Yang perlu disiapkan
+
+- PHP 8.3 atau lebih baru. Periksa dengan `php -v`. Di XAMPP, PHP bawaannya bisa lebih lama, jadi pakai PHP 8.3 terpisah dan panggil dengan jalur lengkapnya.
+- Ekstensi PHP aktif di `php.ini`: bcmath, ctype, curl, dom, fileinfo, gd, intl, mbstring, openssl, pdo_mysql, tokenizer, xml, zip, exif. Periksa dengan `php -m`.
+- Composer 2.
+- MariaDB 10.4 atau MySQL 8 (XAMPP sudah menyertakannya).
+- Git.
+- Node.js tidak diperlukan untuk menjalankan aplikasi.
+
+### Langkah
+
+1. Ambil kode, lalu masuk ke foldernya.
+
+   ```
+   git clone https://github.com/Enjoy90/dss-weba.git
+   cd dss-weba
+   ```
+
+2. Pasang pustaka PHP.
+
+   ```
+   composer install
+   ```
+
+3. Buat berkas pengaturan dan kunci aplikasi.
+
+   ```
+   cp .env.example .env
+   php artisan key:generate
+   ```
+
+4. Buat basis data kosong dengan nama `dss` (utf8mb4), lewat phpMyAdmin atau perintah berikut. Untuk menjalankan tes, buat satu lagi bernama `dss_test`.
+
+   ```
+   mysql -u root -e "CREATE DATABASE dss CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+   mysql -u root -e "CREATE DATABASE dss_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+   ```
+
+   Lalu buka `.env` dan sesuaikan `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` dengan basis data Anda. Bawaannya `dss`, `root`, dan kata sandi kosong (cocok untuk XAMPP).
+
+5. Buat tabel dan isi data demo.
+
+   ```
+   php artisan migrate:fresh --seed
+   ```
+
+   Perintah ini membuat semua tabel dan mengisi data demo lengkap: 4 akun, 5 pelanggan, 4 produk, 25 order, 7 kriteria, dan 57 penilaian. Perintah ini menghapus semua tabel lebih dulu, jadi jangan dijalankan pada basis data yang berisi data asli.
+
+6. (Opsional) Isi riwayat evaluasi lima hari supaya dasbor dan laporan terisi seperti di panduan Bab 10. Jalankan hanya sekali, tepat setelah langkah 5.
+
+   ```
+   php artisan db:seed --class=DemoEvaluationSeeder
+   ```
+
+7. (Opsional) Supaya logo perusahaan yang diunggah di halaman Pengaturan tampil.
+
+   ```
+   php artisan storage:link
+   ```
+
+8. Jalankan aplikasi.
+
+   ```
+   php artisan serve --port=8001
+   ```
+
+   Buka `http://localhost:8001/admin`.
+
+### Akun demo
+
+Kata sandi semua akun `password`. Ganti sebelum aplikasi dipasang di server.
+
+| Peran | Email |
+|---|---|
+| Admin | admin@spk.test |
+| Manajer Produksi | manajer@spk.test |
+| Supervisor Produksi | supervisor@spk.test |
+| Pimpinan | pimpinan@spk.test |
+
+### Pengujian dan format kode
+
+```
+php artisan test --compact
+vendor/bin/pint --dirty
+```
+
+### Bila ada masalah
+
+| Gejala | Penyebab dan jalan keluar |
+|---|---|
+| `could not find driver` | Ekstensi `pdo_mysql` belum aktif di `php.ini`. Aktifkan, lalu mulai ulang terminal. |
+| `Class "Barryvdh\DomPDF..." not found` atau pustaka lain hilang | `composer install` belum dijalankan atau terhenti. Jalankan lagi. |
+| `Access denied for user` atau `Unknown database` | Isi `DB_*` di `.env` tidak cocok, atau basis data `dss` belum dibuat. |
+| `No application encryption key` | Langkah `php artisan key:generate` belum dijalankan. |
+| Halaman masuk tidak bisa dibuka setelah ganti port | Samakan `APP_URL` di `.env` dengan alamat yang dipakai, lalu `php artisan config:clear`. |
+| Tes gagal karena basis data | Basis data `dss_test` belum dibuat atau tidak kosong. |
+| Masuk ditolak "Terlalu banyak permintaan" | Batas 5 percobaan masuk per menit. Tunggu sekitar satu menit. |
 
 ## Kebutuhan hosting
 

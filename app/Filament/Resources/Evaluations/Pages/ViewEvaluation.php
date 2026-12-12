@@ -12,8 +12,10 @@ use App\Models\Evaluation;
 use App\Models\EvaluationItem;
 use App\Models\User;
 use App\Services\Evaluation\EvaluationAdjuster;
+use App\Services\Evaluation\EvaluationEstimates;
 use App\Services\Evaluation\EvaluationWorkflow;
 use App\Services\Evaluation\PriorityPlan;
+use App\Services\Production\FinishEstimator;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -184,6 +186,17 @@ class ViewEvaluation extends ViewRecord implements HasTable
                     ->label('Tenggat')
                     ->state(fn (EvaluationItem $record): string => date('d/m/Y', strtotime($record->order_snapshot['deadline_date'])))
                     ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('estimate')
+                    ->label('Perkiraan selesai')
+                    ->badge()
+                    ->state(fn (EvaluationItem $record): string => EvaluationEstimates::label($record->estimate))
+                    ->tooltip(fn (EvaluationItem $record): ?string => $record->estimate['reason'] ?? null)
+                    ->color(fn (EvaluationItem $record): string => match (true) {
+                        $record->estimate === null => 'gray',
+                        ($record->estimate['state'] ?? null) !== FinishEstimator::OK => 'gray',
+                        (int) $record->estimate['late_days'] > 0 => 'danger',
+                        default => 'success',
+                    }),
                 TextColumn::make('waiting_days')
                     ->label('Menunggu')
                     ->suffix(' hari')
@@ -285,6 +298,10 @@ class ViewEvaluation extends ViewRecord implements HasTable
                 TextEntry::make('top_n')
                     ->label('Jumlah Prioritas Utama')
                     ->state(fn (): string => (string) ($record()->top_n ?? '-')),
+                TextEntry::make('estimate_summary')
+                    ->label('Perkiraan seluruh antrean')
+                    ->state(fn (): string => $this->estimateSummary())
+                    ->columnSpan(2),
                 TextEntry::make('submitted')
                     ->label('Diajukan')
                     ->state(fn (): string => $record()->submitted_at === null ? '-' : $record()->submitted_at->format('d/m/Y H:i')),
@@ -299,6 +316,29 @@ class ViewEvaluation extends ViewRecord implements HasTable
                     ->state(fn (): string => $record()->notes ?? '-')
                     ->columnSpan(3),
             ]);
+    }
+
+    protected function estimateSummary(): string
+    {
+        $summary = app(EvaluationEstimates::class)->summary(EvaluationItem::query()->where('evaluation_id', $this->getRecord()->id)->get());
+
+        if ($summary === null) {
+            return 'Evaluasi ini dibuat sebelum perkiraan selesai ada.';
+        }
+
+        $parts = [$summary['work_days'].' hari kerja sampai semua order selesai'];
+
+        if ($summary['bottleneck'] !== null) {
+            $parts[] = 'tahap penghambat '.$summary['bottleneck'];
+        }
+
+        $parts[] = $summary['late_count'] > 0 ? $summary['late_count'].' order diperkirakan telat' : 'tidak ada order yang diperkirakan telat';
+
+        if ($summary['unknown_count'] > 0) {
+            $parts[] = $summary['unknown_count'].' order tidak dapat diperkirakan';
+        }
+
+        return implode(', ', $parts);
     }
 
     protected function flowAction(string $name, string $label, Heroicon $icon, callable $allows): Action

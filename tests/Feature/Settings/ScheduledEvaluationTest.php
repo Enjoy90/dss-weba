@@ -12,11 +12,11 @@ use App\Models\ProductionOrder;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Settings\SystemSettings;
-use Database\Seeders\CriteriaSeeder;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
     $this->admin = User::factory()->admin()->create();
@@ -31,7 +31,7 @@ afterEach(function (): void {
 
 function scheduleOrders(int $count = 3): void
 {
-    test()->seed(CriteriaSeeder::class);
+    test()->seed(ManualCriteriaSeeder::class);
     $criteria = Criterion::query()->get()->keyBy('code');
 
     foreach (range(1, $count) as $n) {
@@ -143,7 +143,7 @@ it('can be forced at any time and ignores the switch', function (): void {
 });
 
 it('does not create an evaluation without active orders, logs it, and tells the admin and the manager', function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     ProductionOrder::factory()->create(['status' => OrderStatus::Done]);
     scheduleAt('06:00');
 

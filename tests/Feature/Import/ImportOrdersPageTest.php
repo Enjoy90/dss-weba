@@ -10,14 +10,14 @@ use App\Models\User;
 use App\Services\Export\OrderSheetWriter;
 use App\Services\Import\OrderImporter;
 use App\Services\Import\OrderSheetReader;
-use Database\Seeders\CriteriaSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Http\UploadedFile;
 use Livewire\Livewire;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
     Filament::setCurrentPanel('admin');
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
 
     Customer::factory()->create(['code' => 'PLG-001']);
     Product::factory()->create(['code' => 'PRD-001', 'unit_price' => 150000]);

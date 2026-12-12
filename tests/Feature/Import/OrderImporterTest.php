@@ -16,11 +16,11 @@ use App\Services\Import\ImportReport;
 use App\Services\Import\OrderImporter;
 use App\Services\Import\OrderSheetReader;
 use App\Services\Import\RowResult;
-use Database\Seeders\CriteriaSeeder;
 use Illuminate\Database\QueryException;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
 
     $this->customer = Customer::factory()->create(['code' => 'PLG-001']);
     $this->otherCustomer = Customer::factory()->create(['code' => 'PLG-002']);

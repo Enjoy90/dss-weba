@@ -19,9 +19,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Validation\ValidationException;
 
 #[Fillable([
-    'number', 'customer_id', 'product_id', 'quantity', 'order_date', 'deadline_date', 'unit_price',
+    'number', 'customer_id', 'product_id', 'quantity', 'completed_quantity', 'order_date', 'deadline_date', 'unit_price',
     'status', 'priority', 'lock_type', 'lock_reason', 'locked_by', 'locked_at', 'lock_until',
     'notes', 'created_by', 'updated_by',
 ])]
@@ -52,7 +53,8 @@ class ProductionOrder extends Model
         });
 
         static::saving(function (self $order): void {
-            $order->syncLockWithStatus();
+            $order->guardQuantityAgainstOutput();
+            $order->applyStatusRules();
         });
 
         static::updating(function (self $order): void {
@@ -86,8 +88,10 @@ class ProductionOrder extends Model
             'deadline_date' => 'date',
             'lock_until' => 'date',
             'locked_at' => 'datetime',
+            'paused_at' => 'datetime',
             'unit_price' => 'decimal:2',
             'quantity' => 'integer',
+            'completed_quantity' => 'integer',
             'status' => OrderStatus::class,
             'priority' => OrderPriority::class,
             'lock_type' => LockType::class,
@@ -113,6 +117,14 @@ class ProductionOrder extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /**
+     * @return HasMany<ProductionOutput, $this>
+     */
+    public function outputs(): HasMany
+    {
+        return $this->hasMany(ProductionOutput::class);
     }
 
     /**
@@ -157,12 +169,33 @@ class ProductionOrder extends Model
     }
 
     /**
+     * @return BelongsTo<User, $this>
+     */
+    public function pauser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'paused_by');
+    }
+
+    /**
+     * Open or paused, so not finished yet.
+     *
+     * @param  Builder<ProductionOrder>  $query
+     * @return Builder<ProductionOrder>
+     */
+    public function scopeUnfinished(Builder $query): Builder
+    {
+        return $query->whereIn('status', OrderStatus::unfinishedValues());
+    }
+
+    /**
+     * A paused order still counts as late once its deadline has passed (PRD F05).
+     *
      * @param  Builder<ProductionOrder>  $query
      * @return Builder<ProductionOrder>
      */
     public function scopeLate(Builder $query): Builder
     {
-        return $query->open()->whereDate('deadline_date', '<', today());
+        return $query->unfinished()->whereDate('deadline_date', '<', today());
     }
 
     /**
@@ -207,7 +240,7 @@ class ProductionOrder extends Model
 
     public function isLate(): bool
     {
-        return $this->status->isOpen() && $this->deadline_date->lt(today());
+        return $this->status->isUnfinished() && $this->deadline_date->lt(today());
     }
 
     /**
@@ -219,8 +252,59 @@ class ProductionOrder extends Model
     }
 
     /**
+     * The quantity cannot drop below what a step has already finished (PRD F05).
+     */
+    protected function guardQuantityAgainstOutput(): void
+    {
+        if (! $this->exists || ! $this->isDirty('quantity')) {
+            return;
+        }
+
+        $furthest = (int) $this->outputs()
+            ->selectRaw('sum(quantity) as total')
+            ->groupBy('production_stage_id')
+            ->orderByDesc('total')
+            ->value('total');
+
+        if ($this->quantity < $furthest) {
+            throw ValidationException::withMessages(['quantity' => 'Jumlah order tidak boleh lebih kecil dari '.$furthest.' pasang, yaitu hasil yang sudah tercatat di salah satu tahap.']);
+        }
+    }
+
+    /**
+     * Brings the pause and lock columns in line with the status. Runs on every save, and is called
+     * directly by services that save quietly to write their own single log row.
+     */
+    public function applyStatusRules(): void
+    {
+        $this->syncPauseWithStatus();
+        $this->syncLockWithStatus();
+    }
+
+    /**
+     * A paused order must carry its reason (PRD F05). Leaving the paused status empties the reason,
+     * the trail stays in the activity log.
+     */
+    protected function syncPauseWithStatus(): void
+    {
+        if ($this->status === OrderStatus::Paused) {
+            if (blank($this->pause_reason)) {
+                throw ValidationException::withMessages(['status' => 'Order hanya bisa ditunda dengan alasan. Pakai tombol Tunda.']);
+            }
+
+            return;
+        }
+
+        foreach (['pause_reason', 'paused_by', 'paused_at'] as $column) {
+            if ($this->getAttribute($column) !== null) {
+                $this->setAttribute($column, null);
+            }
+        }
+    }
+
+    /**
      * The lock follows the status (PRD F18): an order being worked on locks itself, and an order that
-     * is finished or canceled loses its lock and its Prioritas Utama label. Going back to Antri releases
+     * is finished, canceled, or paused loses every lock and its Prioritas Utama label. Going back to Antri releases
      * only the automatic lock, a manual one stays. Nothing happens while the setting for it is off.
      */
     protected function syncLockWithStatus(): void

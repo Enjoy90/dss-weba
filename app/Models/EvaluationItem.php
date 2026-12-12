@@ -11,7 +11,7 @@ use LogicException;
 #[Fillable([
     'evaluation_id', 'production_order_id', 'order_snapshot', 'raw_values', 'scale_values', 'normalized_values',
     'weighted_values', 'score', 'system_rank', 'final_rank', 'previous_rank', 'waiting_days', 'rank_group',
-    'adjustment_reason', 'warnings',
+    'adjustment_reason', 'warnings', 'estimate',
 ])]
 class EvaluationItem extends Model
 {
@@ -20,7 +20,7 @@ class EvaluationItem extends Model
      *
      * @var array<int, string>
      */
-    public const ADJUSTABLE_COLUMNS = ['final_rank', 'adjustment_reason', 'updated_at'];
+    public const ADJUSTABLE_COLUMNS = ['final_rank', 'adjustment_reason', 'estimate', 'updated_at'];
 
     /**
      * @var array<string, string>
@@ -57,6 +57,7 @@ class EvaluationItem extends Model
             'normalized_values' => 'array',
             'weighted_values' => 'array',
             'warnings' => 'array',
+            'estimate' => 'array',
             'score' => 'decimal:6',
             'system_rank' => 'integer',
             'final_rank' => 'integer',

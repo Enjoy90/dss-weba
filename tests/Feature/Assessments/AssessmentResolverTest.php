@@ -10,10 +10,10 @@ use App\Models\ProductionOrder;
 use App\Models\Setting;
 use App\Services\AssessmentResolver;
 use App\Services\ResolvedValue;
-use Database\Seeders\CriteriaSeeder;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $this->criteria = Criterion::query()->with('scales')->get()->keyBy('code');
 });
 
@@ -118,11 +118,11 @@ it('uses the urgency of the customer unless it is overridden for the order', fun
         ->and($overridden->score)->toBe(5);
 });
 
-it('follows a change of the customer urgency for orders that are not overridden', function (): void {
+it('follows a change of the customer category for orders that are not overridden', function (): void {
     $customer = Customer::factory()->urgency(2)->create();
     $order = ProductionOrder::factory()->for($customer)->create();
 
-    $customer->update(['urgency_level' => 5]);
+    $customer->forceFill(['urgency_level' => 5])->save();
 
     expect(resolveFor($order->fresh(), 'C2')->raw)->toBe(5.0);
 });

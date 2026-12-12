@@ -20,7 +20,6 @@ class ProductFactory extends Factory
             'name' => fake()->unique()->words(3, true),
             'category' => fake()->randomElement(['Sepatu', 'Sandal', 'Safety']),
             'unit_price' => fake()->numberBetween(80, 400) * 1000,
-            'minutes_per_unit' => fake()->numberBetween(20, 90),
             'is_active' => true,
         ];
     }

@@ -4,15 +4,12 @@ use App\Enums\ImportMode;
 use App\Enums\OrderStatus;
 use App\Filament\Resources\ProductionOrders\Pages\ListProductionOrders;
 use App\Models\Assessment;
-use App\Models\Criterion;
 use App\Models\Customer;
 use App\Models\ProductionOrder;
 use App\Models\User;
-use App\Services\AssessmentWriter;
 use App\Services\Export\OrderSheetWriter;
 use App\Services\Import\OrderImporter;
 use App\Services\Import\OrderSheetReader;
-use Database\Seeders\CriteriaSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
 use Livewire\Features\SupportTesting\Testable;
@@ -115,18 +112,13 @@ it('exports what the search left on screen and keeps the sort order', function (
         ->and($rows[1][0])->toBe('CARI-1');
 });
 
-it('writes the values of an order the way the importer expects them', function (): void {
+it('writes the columns of an order the way the importer expects them', function (): void {
     $manager = User::factory()->manager()->create();
     $this->actingAs($manager);
-    $this->seed(CriteriaSeeder::class);
 
     $order = ProductionOrder::factory()->for(Customer::factory()->create(['code' => 'PLG-9', 'name' => 'PT Sembilan']))->create([
         'number' => 'EKS-1', 'quantity' => 120, 'unit_price' => 130000, 'status' => OrderStatus::InProgress,
     ]);
-
-    $writer = app(AssessmentWriter::class);
-    $writer->setManual($order, Criterion::query()->where('code', 'C3')->first(), 75, $manager);
-    $writer->setManual($order, Criterion::query()->where('code', 'C4')->first(), 18.5, $manager);
 
     $page = Livewire::test(ListProductionOrders::class)->callAction('export');
     $row = downloadedRows($page)[1];
@@ -138,10 +130,8 @@ it('writes the values of an order the way the importer expects them', function (
         ->and($row[4])->toBeInstanceOf(DateTimeInterface::class)
         ->and($row[6])->toEqual(130000)
         ->and($row[7])->toBe('Dikerjakan')
-        ->and($row[8])->toEqual(75)
-        ->and($row[9])->toEqual(18.5)
-        ->and($row[10])->toBeEmpty()
-        ->and($row[11])->toBe('PT Sembilan');
+        ->and($row[8])->toBe('PT Sembilan')
+        ->and($row)->toHaveCount(count(OrderSheetWriter::TEMPLATE_COLUMNS) + count(OrderSheetWriter::EXTRA_COLUMNS));
 });
 
 it('can be exported and imported again without changing anything', function (): void {
@@ -187,5 +177,5 @@ it('keeps price columns in the export for admin and the manager who may see them
 
     expect($rows[0])->toContain('Harga satuan (Rp)')->toContain('Nilai order (Rp)')
         ->and($rows[1][6])->toEqual(50000)
-        ->and($rows[1][14])->toEqual(500000);
+        ->and($rows[1][11])->toEqual(500000);
 });

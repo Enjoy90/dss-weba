@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Services\Settings\SystemSettings;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -102,6 +103,10 @@ class SystemSettingsPage extends Page
                             ->label('Persetujuan Pimpinan wajib')
                             ->helperText('Bila mati, Manajer menerapkan hasil langsung dari status Draf.')
                             ->inline(false),
+                        Toggle::make('require_complete_to_submit')
+                            ->label('Wajib lengkap sebelum diajukan')
+                            ->helperText('Bila aktif, evaluasi yang memuat order dengan nilai kosong tidak bisa diajukan atau diterapkan dari Draf. Lengkapi nilainya lalu jalankan perhitungan ulang.')
+                            ->inline(false),
                         TextInput::make('stale_value_days')
                             ->label('Nilai manual dianggap kedaluwarsa setelah (hari)')
                             ->helperText('Bawaan 3 hari.')
@@ -134,6 +139,32 @@ class SystemSettingsPage extends Page
                             ->label('Order Tertahan setelah menunggu minimal (hari)')
                             ->helperText('Sengaja lebih pendek dari batas tunggu maksimum. Bawaan 4.')
                             ->numeric()->integer()->minValue(0)->maxValue(59)->required(),
+                    ]),
+                Section::make('Jam dan hari kerja')
+                    ->description('Dipakai untuk kapasitas tahap produksi dan perkiraan tanggal selesai.')
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('work_hours_per_day')
+                            ->label('Jam kerja per hari')
+                            ->helperText('Bawaan 8 jam.')
+                            ->numeric()->integer()->minValue(1)->maxValue(24)->required(),
+                        CheckboxList::make('work_days')
+                            ->label('Hari kerja dalam seminggu')
+                            ->options([1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu'])
+                            ->columns(4)
+                            ->helperText('Bawaan Senin sampai Sabtu. Hari libur nasional tidak dihitung.')
+                            ->minItems(1)
+                            ->required(),
+                    ]),
+                Section::make('Kategori pelanggan')
+                    ->description('Batas terkecil untuk tiap kategori, dihitung dari order 12 bulan terakhir yang tidak dibatalkan. Kategori adalah rata-rata skor jumlah order dan skor total pasang, dibulatkan ke atas bila 0,5. Angka bawaan adalah contoh.')
+                    ->columns(4)
+                    ->schema([
+                        ...collect(['orders' => 'Jumlah order', 'pairs' => 'Total pasang'])->flatMap(fn (string $title, string $measure): array => collect([5 => 'Utama', 4 => 'Tetap', 3 => 'Reguler', 2 => 'Sesekali'])->map(
+                            fn (string $name, int $score): TextInput => TextInput::make("category_{$measure}_{$score}")
+                                ->label("{$title} untuk {$score} ({$name})")
+                                ->numeric()->integer()->minValue(1)->required(),
+                        )->values()->all())->all(),
                     ]),
                 Section::make('Evaluasi terjadwal')
                     ->description('Perhitungan otomatis setiap hari, hasilnya berstatus Draf dan tetap mengikuti persetujuan.')

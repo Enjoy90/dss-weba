@@ -10,13 +10,13 @@ use App\Models\User;
 use App\Services\Evaluation\EvaluationService;
 use App\Services\Evaluation\EvaluationWorkflow;
 use App\Services\Notifications\EvaluationNotifier;
-use Database\Seeders\CriteriaSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $this->criteria = Criterion::query()->get()->keyBy('code');
     $this->admin = User::factory()->admin()->create();
     $this->manager = User::factory()->manager()->create();

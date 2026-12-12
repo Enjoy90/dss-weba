@@ -13,6 +13,7 @@ use App\Models\ProductionOrder;
 use App\Services\AssessmentFormatter;
 use App\Services\AssessmentResolver;
 use App\Services\AssessmentWriter;
+use App\Services\Production\MaterialStock;
 use App\Services\ResolvedValue;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -24,6 +25,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Icons\Heroicon;
@@ -85,7 +87,7 @@ class AssessmentMatrix extends Page implements HasTable
 
     public function getSubheading(): string|Htmlable|null
     {
-        return 'Nilai otomatis diambil dari data order dan selalu terbaru. Klik nilai manual untuk mengubahnya. Tanda segitiga berarti nilai sudah lama dan perlu diperbarui.';
+        return 'Semua nilai dihitung otomatis dari data order dan data produksi, dan selalu terbaru. Klik nilai C3, C4, atau C5 untuk melihat cara menghitungnya. Klik urgensi untuk menimpanya. Tanda segitiga berarti hasil produksi atau kehadiran sudah lama tidak dicatat.';
     }
 
     #[Unexposed]
@@ -154,15 +156,26 @@ class AssessmentMatrix extends Page implements HasTable
         return TextColumn::make('c_'.$criterion->id)
             ->label($criterion->code)
             ->extraHeaderAttributes(['title' => $criterion->name])
-            ->state(fn (ProductionOrder $record): string => AssessmentFormatter::raw($criterion, $this->valueOf($record, $criterion)->raw))
+            ->state(fn (ProductionOrder $record): string => $this->rawText($record, $criterion))
             ->description(fn (ProductionOrder $record): string => $this->describe($this->valueOf($record, $criterion)))
             ->color(fn (ProductionOrder $record): ?string => $this->cellColor($this->valueOf($record, $criterion)))
             ->icon(fn (ProductionOrder $record): ?Heroicon => $this->cellIcon($this->valueOf($record, $criterion)))
             ->action($this->cellAction($criterion));
     }
 
+    protected function rawText(ProductionOrder $order, Criterion $criterion): string
+    {
+        $value = $this->valueOf($order, $criterion);
+
+        return $value->raw === null && $value->detail !== null ? 'Belum bisa dihitung' : AssessmentFormatter::raw($criterion, $value->raw);
+    }
+
     protected function cellAction(Criterion $criterion): Action
     {
+        if (in_array($criterion->value_source, [ValueSource::MaterialReadiness, ValueSource::RemainingWork, ValueSource::Progress], true)) {
+            return $this->detailAction($criterion);
+        }
+
         return Action::make('edit_'.$criterion->id)
             ->label('Ubah nilai '.$criterion->code)
             ->modalHeading(fn (ProductionOrder $record): string => 'Nilai '.$criterion->code.' untuk '.$record->number)
@@ -175,6 +188,65 @@ class AssessmentMatrix extends Page implements HasTable
     }
 
     /**
+     * A read-only window that shows how a value worked out from the production data was reached.
+     */
+    protected function detailAction(Criterion $criterion): Action
+    {
+        return Action::make('detail_'.$criterion->id)
+            ->label('Rincian '.$criterion->code)
+            ->modalHeading(fn (ProductionOrder $record): string => $criterion->name.' untuk '.$record->number)
+            ->modalDescription(fn (ProductionOrder $record): ?string => $this->valueOf($record, $criterion)->detail['summary'] ?? null)
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Tutup')
+            ->modalWidth('4xl')
+            ->schema(fn (ProductionOrder $record): array => [
+                View::make('filament.evaluations.table')->viewData($this->detailTable($this->valueOf($record, $criterion))),
+            ]);
+    }
+
+    /**
+     * @return array{headings: array<int, string>, rows: array<int, array<int, string>>, note: ?string, empty: string}
+     */
+    protected function detailTable(ResolvedValue $value): array
+    {
+        $detail = $value->detail ?? ['kind' => '', 'rows' => [], 'warnings' => []];
+        $format = fn (float|int $number): string => MaterialStock::format((float) $number);
+        $source = fn (string $source): string => match ($source) {
+            'recorded' => 'dicatat hari ini',
+            'carried' => 'kehadiran terakhir',
+            default => 'jumlah tetap',
+        };
+
+        [$headings, $rows] = match ($detail['kind']) {
+            'materials' => [
+                ['Bahan', 'Lead time', 'Dibutuhkan', 'Tertutup stok', 'Kurang'],
+                array_map(fn (array $row): array => [
+                    $row['name'], $row['lead_time_days'].' hari', $format($row['need']).' '.$row['unit'], $format($row['allocated']).' '.$row['unit'], $row['shortage'] > 0 ? $format($row['shortage']).' '.$row['unit'] : '-',
+                ], $detail['rows']),
+            ],
+            'work' => [
+                ['Tahap', 'Waktu baku (menit)', 'Pekerja hadir', 'Selesai', 'Sisa', 'Sisa jam'],
+                array_map(fn (array $row): array => [
+                    $row['name'], $format($row['minutes']), $row['workers'].' ('.$source($row['worker_source']).')', $row['done'].' pasang', $row['remaining'].' pasang', $format($row['hours']),
+                ], $detail['rows']),
+            ],
+            default => [
+                ['Tahap', 'Waktu baku (menit)', 'Selesai', 'Sisa'],
+                array_map(fn (array $row): array => [
+                    $row['name'], $format($row['minutes']), $row['done'].' pasang', $row['remaining'].' pasang',
+                ], $detail['rows']),
+            ],
+        };
+
+        return [
+            'headings' => $headings,
+            'rows' => $rows,
+            'note' => $detail['warnings'] === [] ? null : implode(' ', $detail['warnings']),
+            'empty' => $detail['summary'] ?? 'Tidak ada rincian.',
+        ];
+    }
+
+    /**
      * @return array<int, mixed>
      */
     protected function formSchema(ProductionOrder $order, Criterion $criterion): array
@@ -183,7 +255,7 @@ class AssessmentMatrix extends Page implements HasTable
             return [
                 TextEntry::make('customer_urgency')
                     ->label('Urgensi pelanggan saat ini')
-                    ->state(Customer::URGENCY_LABELS[$order->customer->urgency_level] ?? (string) $order->customer->urgency_level),
+                    ->state(Customer::URGENCY_LABELS[$this->resolver()->categories()->for($order->customer)->level()] ?? '-'),
                 Toggle::make('override')
                     ->label('Timpa urgensi pelanggan untuk order ini')
                     ->helperText('Matikan untuk kembali memakai urgensi pelanggan.')
@@ -289,10 +361,11 @@ class AssessmentMatrix extends Page implements HasTable
     protected function describe(ResolvedValue $value): string
     {
         $score = $value->score === null ? 'Skala -' : 'Skala '.$value->score;
+        $isProduction = $value->detail !== null;
 
         $source = match (true) {
-            $value->source === AssessmentSource::Empty => 'belum diisi',
-            $value->stale => 'manual, perlu diperbarui',
+            $value->source === AssessmentSource::Empty => $isProduction ? 'belum bisa dihitung' : 'belum diisi',
+            $value->stale => $isProduction ? 'otomatis, data perlu diperbarui' : 'manual, perlu diperbarui',
             default => strtolower($value->source->label()),
         };
 

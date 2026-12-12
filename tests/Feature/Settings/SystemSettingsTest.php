@@ -15,12 +15,12 @@ use App\Services\Dashboard\DashboardFigures;
 use App\Services\Evaluation\EvaluationService;
 use App\Services\Report\CompanyProfile;
 use App\Services\Settings\SystemSettings;
-use Database\Seeders\CriteriaSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
     Filament::setCurrentPanel('admin');
@@ -32,7 +32,7 @@ beforeEach(function (): void {
 
 function settingsSeedOrders(int $count = 3): void
 {
-    test()->seed(CriteriaSeeder::class);
+    test()->seed(ManualCriteriaSeeder::class);
     $criteria = Criterion::query()->get()->keyBy('code');
 
     foreach (range(1, $count) as $n) {
@@ -252,7 +252,7 @@ it('can leave incomplete orders out of the calculation', function (): void {
 });
 
 it('blocks the calculation when every order is incomplete and left out', function (): void {
-    test()->seed(CriteriaSeeder::class);
+    test()->seed(ManualCriteriaSeeder::class);
     ProductionOrder::factory()->dueInDays(10)->create();
     SystemSettings::save(['incomplete_orders' => 'exclude'], $this->admin);
 

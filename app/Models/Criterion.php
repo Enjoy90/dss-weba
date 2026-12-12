@@ -58,7 +58,7 @@ class Criterion extends Model
         return [
             'direction' => CriterionDirection::class,
             'value_source' => ValueSource::class,
-            'importance' => 'integer',
+            'importance' => 'float',
             'weight' => 'decimal:4',
             'sort' => 'integer',
             'is_active' => 'boolean',

@@ -4,7 +4,7 @@ use App\Models\ActivityLog;
 use App\Models\Criterion;
 use App\Models\Setting;
 use App\Services\CriterionWeights;
-use Database\Seeders\CriteriaSeeder;
+use Tests\Support\ManualCriteriaSeeder;
 
 function weightsInOrder(): array
 {
@@ -154,7 +154,7 @@ it('does not write a history entry when a recompute changes nothing', function (
 });
 
 it('is not ready while an active criterion has no valid scale and says which one', function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
 
     expect(CriterionWeights::summary()['ready'])->toBeTrue();
 
@@ -174,7 +174,7 @@ it('is not ready while an active criterion has no valid scale and says which one
 });
 
 it('is not ready when a saved scale runs against the direction of the criterion', function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
 
     $c1 = Criterion::query()->where('code', 'C1')->firstOrFail();
     $c1->update(['direction' => 'higher_first']);

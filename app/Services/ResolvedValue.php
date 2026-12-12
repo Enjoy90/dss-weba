@@ -8,7 +8,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * The value of one criterion for one order at one moment: where it came from,
- * the raw number and the 1 to 5 score it converts to.
+ * the raw number and the 1 to 5 score it converts to. Values worked out from production data carry the detail
+ * behind them (steps, workers, materials) for the matrix to show.
  */
 final class ResolvedValue
 {
@@ -20,6 +21,7 @@ final class ResolvedValue
         public readonly bool $stale,
         public readonly ?Carbon $updatedAt,
         public readonly ?string $overrideReason,
+        public readonly ?array $detail = null,
     ) {}
 
     /**

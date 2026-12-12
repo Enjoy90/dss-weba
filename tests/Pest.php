@@ -101,11 +101,11 @@ function templateRow(array $overrides = []): array
 }
 
 /**
- * The title row of the template.
+ * The title row of the template, with the three old value columns that the importer still reads from older files.
  *
  * @return array<int, string>
  */
 function templateHeader(): array
 {
-    return OrderSheetWriter::TEMPLATE_COLUMNS;
+    return [...OrderSheetWriter::TEMPLATE_COLUMNS, 'Bahan tersedia (%)', 'Sisa waktu pengerjaan (jam)', 'Progres (%)'];
 }

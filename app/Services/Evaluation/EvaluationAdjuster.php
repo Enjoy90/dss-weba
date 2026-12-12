@@ -71,6 +71,8 @@ class EvaluationAdjuster
                 }
             }
 
+            app(EvaluationEstimates::class)->recompute($evaluation);
+
             ActivityLog::record(
                 'evaluation.rank_adjusted',
                 $evaluation,

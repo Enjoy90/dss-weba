@@ -74,13 +74,15 @@ class CriterionResource extends Resource
                     ->required()
                     ->native(false)
                     ->helperText('Otomatis diambil dari data order, atau manual diisi pengguna.'),
-                Select::make('importance')
+                TextInput::make('importance')
                     ->label('Tingkat kepentingan')
-                    ->options(Criterion::IMPORTANCE_LABELS)
+                    ->numeric()
                     ->default(3)
                     ->required()
-                    ->native(false)
-                    ->helperText('Bobot dihitung dari tingkat kepentingan. Mengubahnya menghitung ulang semua bobot, kecuali bobot sedang diatur langsung.'),
+                    ->minValue(1)
+                    ->maxValue(5)
+                    ->step(0.0001)
+                    ->helperText('Angka 1 sampai 5 (5 sangat penting). Biasanya terisi dari rata-rata survei bobot. Bobot dihitung dari tingkat kepentingan, dan mengubahnya menghitung ulang semua bobot, kecuali bobot sedang diatur langsung.'),
                 Toggle::make('is_active')
                     ->label('Kriteria aktif')
                     ->default(true)
@@ -121,7 +123,9 @@ class CriterionResource extends Resource
                     ->formatStateUsing(fn (ValueSource $state): string => $state->label()),
                 TextColumn::make('importance')
                     ->label('Kepentingan')
-                    ->formatStateUsing(fn (int $state): string => Criterion::IMPORTANCE_LABELS[$state] ?? (string) $state)
+                    ->formatStateUsing(fn (float|int|string $state): string => (float) $state == (int) $state
+                        ? (Criterion::IMPORTANCE_LABELS[(int) $state] ?? (string) $state)
+                        : number_format((float) $state, 2, ',', '.'))
                     ->alignEnd(),
                 TextColumn::make('weight')
                     ->label('Bobot')

@@ -16,6 +16,8 @@ use App\Models\User;
 use App\Services\AssessmentResolver;
 use App\Services\CriterionWeights;
 use App\Services\Notifications\EvaluationNotifier;
+use App\Services\Production\FinishEstimator;
+use App\Services\Production\ProductionFigures;
 use App\Services\ResolvedValue;
 use App\Services\Saw\PriorityRanker;
 use App\Services\Saw\RankCandidate;
@@ -97,7 +99,7 @@ class EvaluationService
                 : 'Semua order yang berjalan belum lengkap dan dikecualikan sesuai pengaturan. Lengkapi nilainya di menu Penilaian Order, atau ubah pengaturan order belum lengkap.';
         }
 
-        return new EvaluationPreflight($blockers, $incomplete, $stale, $criteria, $orders, $resolved, $excluded);
+        return new EvaluationPreflight($blockers, $incomplete, $stale, $criteria, $orders, $resolved, $excluded, $resolver);
     }
 
     /**
@@ -141,7 +143,7 @@ class EvaluationService
     /**
      * The settings that shape the calculation, read once and copied into the evaluation.
      *
-     * @return array{weight_mode: string, stale_value_days: int, lock_in_progress: bool, max_wait_days: int, top_n_priority: int, incomplete_orders: string}
+     * @return array{weight_mode: string, stale_value_days: int, lock_in_progress: bool, max_wait_days: int, top_n_priority: int, incomplete_orders: string, work_hours_per_day: int, work_days: array<int, int>}
      */
     public function currentSettings(): array
     {
@@ -152,6 +154,8 @@ class EvaluationService
             'max_wait_days' => EvaluationSettings::maxWaitDays(),
             'top_n_priority' => EvaluationSettings::topN(),
             'incomplete_orders' => SystemSettings::excludeIncomplete() ? SystemSettings::INCOMPLETE_EXCLUDE : SystemSettings::INCOMPLETE_WORST,
+            'work_hours_per_day' => SystemSettings::workHoursPerDay(),
+            'work_days' => SystemSettings::workDays(),
         ];
     }
 
@@ -210,6 +214,8 @@ class EvaluationService
             'notes' => filled($notes) ? trim($notes) : null,
         ]);
 
+        $estimates = $this->estimates($preflight, $placements, $day, $settings);
+
         $now = now();
         $rows = [];
 
@@ -234,6 +240,7 @@ class EvaluationService
                 'rank_group' => $placement->group->value,
                 'adjustment_reason' => null,
                 'warnings' => json_encode($this->warnings($values)),
+                'estimate' => json_encode($estimates[$order->id]),
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
@@ -258,6 +265,32 @@ class EvaluationService
         ]);
 
         return $evaluation;
+    }
+
+    /**
+     * The estimated finish of every order, worked out in final rank order (PRD 7.12). Each result keeps the load per
+     * step it came from, so a later change of rank can be worked out again without reading live data.
+     *
+     * @param  array<int, RankPlacement>  $placements  placement per order id, with the final rank
+     * @param  array<string, mixed>  $settings
+     * @return array<int, array<string, mixed>>
+     */
+    private function estimates(EvaluationPreflight $preflight, array $placements, Carbon $day, array $settings): array
+    {
+        $figures = $preflight->resolver?->figures() ?? ProductionFigures::build($day, $settings['stale_value_days'], $preflight->orders);
+
+        $queue = [];
+
+        foreach ($preflight->orders->sortBy(fn (ProductionOrder $order): int => $placements[$order->id]->finalRank) as $order) {
+            $queue[$order->id] = [
+                'loads' => FinishEstimator::loadsFrom($figures->forOrder($order)),
+                'deadline' => $order->deadline_date->toDateString(),
+            ];
+        }
+
+        $results = app(FinishEstimator::class)->estimate($day, $queue, $settings['work_hours_per_day'], $settings['work_days']);
+
+        return collect($results)->map(fn (array $result, int $orderId): array => $result + ['loads' => $queue[$orderId]['loads']])->all();
     }
 
     /**

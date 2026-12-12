@@ -54,12 +54,12 @@ it('converts the examples of the specification with the saved scales', function 
         ->and($c7->scoreFor(6))->toBe(4);
 });
 
-it('marks which criteria are filled automatically and which by hand', function (): void {
+it('marks every criterion as filled automatically, C3 to C5 from the production data', function (): void {
     $sources = Criterion::query()->orderBy('code')->get()->mapWithKeys(fn (Criterion $c): array => [$c->code => $c->value_source->value])->all();
 
     expect($sources)->toBe([
-        'C1' => 'deadline', 'C2' => 'customer_urgency', 'C3' => 'manual', 'C4' => 'manual',
-        'C5' => 'manual', 'C6' => 'order_value', 'C7' => 'waiting',
+        'C1' => 'deadline', 'C2' => 'customer_urgency', 'C3' => 'material_readiness', 'C4' => 'remaining_work',
+        'C5' => 'progress', 'C6' => 'order_value', 'C7' => 'waiting',
     ]);
 });
 

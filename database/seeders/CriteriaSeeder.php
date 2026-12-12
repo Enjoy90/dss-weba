@@ -10,7 +10,8 @@ use App\Services\CriterionWeights;
 use Illuminate\Database\Seeder;
 
 /**
- * Seven starting criteria with the proposed weights and the sample scales from the PRD (section 11.5).
+ * Seven starting criteria with the proposed weights and the sample scales from the PRD (section 11.5). C3, C4,
+ * and C5 are worked out from the production data, no value is typed for them (PRD 7.4).
  * Weights are set directly because the proposed values cannot be derived from whole importance levels.
  */
 class CriteriaSeeder extends Seeder
@@ -29,15 +30,15 @@ class CriteriaSeeder extends Seeder
                 [[5, 'Sangat mendesak', 5, null], [4, 'Mendesak', 4, 5], [3, 'Biasa', 3, 4], [2, 'Rendah', 2, 3], [1, 'Sangat rendah', null, 2]],
             ],
             [
-                'C3', 'Ketersediaan bahan baku', 'persen', CriterionDirection::HigherFirst, ValueSource::Manual, 3, 0.135,
-                [[5, '100 persen', 100, null], [4, '75 sampai kurang dari 100 persen', 75, 100], [3, '50 sampai kurang dari 75 persen', 50, 75], [2, '25 sampai kurang dari 50 persen', 25, 50], [1, 'Kurang dari 25 persen', null, 25]],
+                'C3', 'Kesiapan bahan baku', 'hari', CriterionDirection::LowerFirst, ValueSource::MaterialReadiness, 3, 0.135,
+                [[5, 'Bahan siap (kurang dari 1 hari)', null, 1], [4, '1 sampai kurang dari 4 hari', 1, 4], [3, '4 sampai kurang dari 8 hari', 4, 8], [2, '8 sampai kurang dari 15 hari', 8, 15], [1, '15 hari ke atas', 15, null]],
             ],
             [
-                'C4', 'Sisa waktu pengerjaan', 'jam', CriterionDirection::LowerFirst, ValueSource::Manual, 3, 0.135,
+                'C4', 'Sisa waktu pengerjaan', 'jam', CriterionDirection::LowerFirst, ValueSource::RemainingWork, 3, 0.135,
                 [[5, 'Kurang dari 8 jam', null, 8], [4, '8 sampai kurang dari 24 jam', 8, 24], [3, '24 sampai kurang dari 48 jam', 24, 48], [2, '48 sampai kurang dari 96 jam', 48, 96], [1, '96 jam ke atas', 96, null]],
             ],
             [
-                'C5', 'Progres penyelesaian', 'persen', CriterionDirection::HigherFirst, ValueSource::Manual, 2, 0.09,
+                'C5', 'Progres penyelesaian', 'persen', CriterionDirection::HigherFirst, ValueSource::Progress, 2, 0.09,
                 [[5, '80 persen ke atas', 80, null], [4, '60 sampai kurang dari 80 persen', 60, 80], [3, '40 sampai kurang dari 60 persen', 40, 60], [2, '20 sampai kurang dari 40 persen', 20, 40], [1, 'Kurang dari 20 persen', null, 20]],
             ],
             [

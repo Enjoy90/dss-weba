@@ -9,13 +9,13 @@ use App\Models\Evaluation;
 use App\Models\ProductionOrder;
 use App\Models\User;
 use App\Services\Evaluation\EvaluationService;
-use Database\Seeders\CriteriaSeeder;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
     Filament::setCurrentPanel('admin');
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $this->criteria = Criterion::query()->get()->keyBy('code');
     $this->manager = User::factory()->manager()->create();
     $this->leader = User::factory()->leader()->create();

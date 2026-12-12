@@ -11,7 +11,7 @@ beforeEach(function (): void {
     Filament::setCurrentPanel('admin');
 });
 
-it('lets admin and manager create products with optional price and time', function (): void {
+it('lets admin and manager create products with an optional price', function (): void {
     $this->actingAs(User::factory()->admin()->create());
 
     Livewire::test(ManageProducts::class)
@@ -26,7 +26,6 @@ it('lets admin and manager create products with optional price and time', functi
             'name' => 'Sandal Uji',
             'category' => 'Sandal',
             'unit_price' => 150000,
-            'minutes_per_unit' => 30,
             'is_active' => true,
         ])
         ->assertHasNoFormErrors();

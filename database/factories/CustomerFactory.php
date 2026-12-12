@@ -20,6 +20,7 @@ class CustomerFactory extends Factory
             'name' => 'PT '.fake()->unique()->company(),
             'contact' => fake()->phoneNumber(),
             'urgency_level' => fake()->numberBetween(1, 5),
+            'urgency_reason' => null,
             'is_active' => true,
         ];
     }
@@ -29,8 +30,16 @@ class CustomerFactory extends Factory
         return $this->state(fn (array $attributes) => ['is_active' => false]);
     }
 
+    /**
+     * A customer whose category comes from the order history, with no manual override.
+     */
+    public function calculated(): static
+    {
+        return $this->state(fn (array $attributes) => ['urgency_level' => null, 'urgency_reason' => null]);
+    }
+
     public function urgency(int $level): static
     {
-        return $this->state(fn (array $attributes) => ['urgency_level' => $level]);
+        return $this->state(fn (array $attributes) => ['urgency_level' => $level, 'urgency_reason' => 'Dipasang untuk uji']);
     }
 }

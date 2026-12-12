@@ -8,6 +8,9 @@ enum ValueSource: string
     case CustomerUrgency = 'customer_urgency';
     case OrderValue = 'order_value';
     case Waiting = 'waiting';
+    case MaterialReadiness = 'material_readiness';
+    case RemainingWork = 'remaining_work';
+    case Progress = 'progress';
     case Manual = 'manual';
 
     public function label(): string
@@ -17,6 +20,9 @@ enum ValueSource: string
             self::CustomerUrgency => 'Otomatis: urgensi pelanggan',
             self::OrderValue => 'Otomatis: nilai order',
             self::Waiting => 'Otomatis: lama menunggu',
+            self::MaterialReadiness => 'Otomatis: kesiapan bahan baku',
+            self::RemainingWork => 'Otomatis: sisa waktu pengerjaan',
+            self::Progress => 'Otomatis: progres produksi',
             self::Manual => 'Manual',
         };
     }

@@ -171,7 +171,7 @@ class RunEvaluation extends Page implements HasTable
             ->query(fn () => EvaluationItem::query()->where('evaluation_id', $this->latest()?->id ?? 0))
             ->heading(fn (): string => $this->latest() === null ? 'Hasil perhitungan terakhir' : 'Hasil terakhir: '.$this->latest()->name)
             ->description(fn (): ?string => $this->latest() === null ? null : sprintf(
-                'Dihitung %s oleh %s, %d order, status %s. Halaman evaluasi lengkap menyusul di fase berikutnya.',
+                'Dihitung %s oleh %s, %d order, status %s. Buka Hasil Evaluasi untuk rincian lengkap.',
                 $this->latest()->evaluated_at->format('d/m/Y H:i'),
                 $this->latest()->evaluator?->name ?? 'sistem',
                 $this->latest()->order_count,

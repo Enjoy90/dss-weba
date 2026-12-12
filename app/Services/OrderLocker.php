@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\LockType;
+use App\Enums\OrderStatus;
 use App\Models\ActivityLog;
 use App\Models\ProductionOrder;
 use App\Models\User;
@@ -34,7 +35,9 @@ class OrderLocker
         }
 
         if (! $order->status->isOpen()) {
-            throw ValidationException::withMessages(['reason' => 'Order yang sudah selesai atau dibatalkan tidak perlu dikunci.']);
+            throw ValidationException::withMessages(['reason' => $order->status === OrderStatus::Paused
+                ? 'Order yang ditunda tidak bisa dikunci. Lanjutkan order lebih dulu.'
+                : 'Order yang sudah selesai atau dibatalkan tidak perlu dikunci.']);
         }
 
         if ($until !== null && Carbon::instance($until)->startOfDay()->lt(today())) {

@@ -1,6 +1,6 @@
 # TODO: Pembangunan SPK Prioritas Produksi (DSS SAW)
 
-Acuan: [PRD-SPK-Prioritas-Produksi-SAW.md](PRD-SPK-Prioritas-Produksi-SAW.md) versi 1.5, Bab 14. Nomor tugas, ukuran, dan kriteria selesai di sini sama persis dengan PRD. Bila PRD berubah, ubah berkas ini juga.
+Acuan: [PRD-SPK-Prioritas-Produksi-SAW.md](PRD-SPK-Prioritas-Produksi-SAW.md) versi 1.6, Bab 14. Nomor tugas, ukuran, dan kriteria selesai di sini sama persis dengan PRD. Bila PRD berubah, ubah berkas ini juga.
 
 Status penandaan: `[ ]` belum, `[~]` sedang dikerjakan, `[x]` selesai. Satu tugas dianggap selesai hanya bila kriteria "Selesai bila" terpenuhi, bukan saat kodenya baru ditulis.
 
@@ -45,9 +45,10 @@ Fase dinyatakan selesai bila semua butir ini terpenuhi:
 | 9 | Log, Pengaturan, Penjadwalan | 4 | 4 |
 | 10 | Pengujian dan Validasi | 6 | 5 |
 | 11 | Pemasangan dan Dokumentasi | 4 | 0 |
-| Total | | 72 | 67 |
+| 12 | Revisi Hasil Review | 13 | 13 |
+| Total | | 85 | 80 |
 
-Urutan: Fase 0 sampai 11 dikerjakan berurutan. Fase 5 butuh Fase 2 dan 4, Fase 6 butuh Fase 3 dan 4, Fase 7 butuh Fase 6, Fase 8 butuh Fase 7.
+Urutan: Fase 0 sampai 11 dikerjakan berurutan, kecuali Fase 12 (revisi hasil review) yang dikerjakan sebelum Fase 11. Fase 5 butuh Fase 2 dan 4, Fase 6 butuh Fase 3 dan 4, Fase 7 butuh Fase 6, Fase 8 butuh Fase 7.
 
 ---
 
@@ -296,6 +297,43 @@ Isi: 4 tugas (S 1, M 1, L 2).
 - [ ] **P11-04** README dan repositori GitHub (S)
   - Selesai bila: Repo terunggah
 
+## Fase 12: Revisi Hasil Review
+
+Tujuan: menjawab revisi dosen. Setiap kriteria harus jelas sumber data dan rumusnya, bobot harus bisa ditelusuri, ada tabel bahan baku dengan lead time, kategori pelanggan punya aturan, dan proses produksi tergambar. Nilai C2 sampai C5 dihitung dari data yang dicatat di aplikasi (tahap produksi, kehadiran, stok bahan, hasil per tahap, riwayat pelanggan), bukan diketik. Dikerjakan sebelum Fase 11.
+
+Catatan: tahapan produksi dan rentang waktu per tahap dari perusahaan, 7 Desember 2026 (Stitching 15 sampai 25, Strobel 5 sampai 10, Assembling 8 sampai 15, Inject 3 sampai 7, Finishing 5 sampai 10 menit per pasang). Daftar bahan menyusul dari program perusahaan. Lead time belum diketahui perusahaan. Angka pekerja, lead time, stok, dan batas kategori belum ada dari perusahaan, jadi memakai angka contoh yang bisa diganti dari aplikasi (K-20).
+
+Isi: 13 tugas (S 1, M 10, L 2).
+
+- [x] **P12-01** Pengaturan wajib lengkap sebelum diajukan, dijaga di server saat ajukan dan terapkan dari Draf (S)
+  - Selesai bila: Evaluasi berisi order belum lengkap tidak bisa diajukan saat pengaturan aktif
+- [x] **P12-02** Status Ditunda: migrasi, aturan kunci dan label, tidak ikut perhitungan, alokasi, dan beban (M)
+  - Selesai bila: Order Ditunda tidak muncul di evaluasi baru dan kehilangan kunci
+- [x] **P12-03** Status Ditunda di antarmuka: alasan wajib, detail, filter, dasbor, laporan, impor dan ekspor, hak akses (M)
+  - Selesai bila: Manajer dan Supervisor bisa menunda dan melanjutkan, peran lain ditolak
+- [x] **P12-04** Tahap produksi dan kehadiran tenaga kerja (F19), jam dan hari kerja di pengaturan (M)
+  - Selesai bila: Lima tahap tersedia, kehadiran harian tercatat per tahap
+- [x] **P12-05** Waktu baku per tahap pada produk (F04) (M)
+  - Selesai bila: Setiap produk demo punya waktu baku lima tahap
+- [x] **P12-06** Hasil produksi per tahap (F21): halaman Catat Hasil Harian, tab detail order, aturan kumulatif, status otomatis (L)
+  - Selesai bila: Kriteria penerimaan F21 terpenuhi
+- [x] **P12-07** Bahan baku dan stok (F20): data bahan dengan lead time, mutasi, daftar bahan produk, pemakaian otomatis (L)
+  - Selesai bila: Kriteria penerimaan F20 terpenuhi
+- [x] **P12-08** C3, C4, dan C5 dihitung sistem (Bab 7.8 dan 7.9), matriks hanya dibaca dengan rincian, migrasi sumber nilai dan skala C3 (M)
+  - Selesai bila: Contoh Bab 11.8 menghasilkan nilai yang sama
+- [x] **P12-09** Kategori pelanggan dari riwayat order dan penimpaan beralasan (F03) (M)
+  - Selesai bila: Contoh C2 Bab 11.8 terpenuhi
+- [x] **P12-10** Survei bobot (F07) (M)
+  - Selesai bila: Contoh bobot Bab 11.8 terpenuhi
+- [x] **P12-11** Perkiraan tanggal selesai (F22): hasil evaluasi, order, dasbor, laporan, N11 dan N12 (M)
+  - Selesai bila: Contoh perkiraan Bab 11.8 terpenuhi, termasuk saat penjahit tinggal 10
+- [x] **P12-12** Data demo lengkap (tahap, kehadiran 14 hari, bahan dan mutasi, waktu baku, hasil per tahap, riwayat pelanggan 12 bulan, survei) dan penyesuaian impor (M)
+  - Selesai bila: Semua halaman terisi dengan data demo
+- [x] **P12-13** Satu bab panduan uji, gambar ERD dan LRS baru, docx panduan dan PRD, memori proyek, dan status (M)
+  - Selesai bila: Dokumen sesuai perilaku aplikasi dengan tangkapan layar nyata
+
+Urutan pengerjaan: P12-02 dan P12-03, P12-04, P12-05, P12-06, P12-07, P12-08, P12-09, P12-10, P12-11, P12-01, P12-12, lalu P12-13.
+
 ---
 
 ## Catatan kemajuan
@@ -337,3 +375,13 @@ Isi tiap kali fase ditutup: tanggal, hasil uji (jumlah lulus), temuan, dan keput
   - P10-06: `validation:simulate-starvation` memakai mesin hitung yang sama tanpa menyimpan apa pun. Tanpa perlindungan order lama tidak pernah masuk daftar prioritas dalam 30 hari. Batas 5, 7, 10 hari: order lama dikerjakan hari ke-9, 10, 13, tidak ada order melewati batas tanpa eskalasi (T7 tercapai), pesanan mendesak tergeser 13, 11, 8 kali, order terlambat 41, 38, 33 (tanpa perlindungan 22), rata-rata tunggu tetap 3,78 hari. Menguatkan 7 hari sebagai titik tengah.
   - Temuan: tes Excel manual awalnya tidak menangkap mutasi "normalisasi dibagi 5" karena satu order factory berharga acak bisa membuat semua kolom bermaksimum 5. Order itu kini berharga tetap. Uji mutasi lain (eskalasi mati, butir genap SUS, peringkat seri Spearman, Policy pelanggan terbuka) tertangkap.
   - Keputusan (bisa ditolak): (1) data demo dan urutan tenggat sebagai pengganti data kuesioner, dicatat jelas di panduan. (2) Hasil SUS tidak dikarang. (3) Simulasi memakai kapasitas tetap 2 order per hari, 2 pesanan mendesak per hari, skala C7 bawaan untuk semua batas, tanpa kunci manual.
+- 9 Des 2026, P12-04 sampai P12-08 selesai (Fase 12 baru 6 dari 13 tugas). Lima tahap dari perusahaan (Stitching, Strobel, Assembling, Inject, Finishing), kehadiran per tahap per hari, waktu baku per produk per tahap, bahan baku dengan lead time dan stok berbasis mutasi, daftar bahan per produk, hasil produksi per tahap, dan C3, C4, C5 dihitung sistem dari semua itu. Contoh PRD 11.8 jadi uji (C5 order A 77,11 persen, C4 10, 15, 25 jam, 10 penjahit mengubah C4 B dan C tetapi tidak A, C3 0, 10, 14 hari, penerimaan 200 meter kulit mengubah C3 B menjadi 10).
+  - Antarmuka: menu Data Master Bahan Baku dan Stok (terima stok dan stok opname hanya Manajer, halaman detail dengan kebutuhan per order dan riwayat mutasi), aksi Daftar bahan dan Waktu baku di Produk, menu Produksi Hasil Harian (tabel kumulatif per tahap dan aksi Catat hasil per order), tab Hasil produksi di detail order (ubah dan hapus lewat OutputRecorder), dan matriks Penilaian Order yang membaca C3 sampai C5 dengan jendela rincian (tidak bisa diketik lagi, tulisan Belum bisa dihitung bila produk belum punya waktu baku atau daftar bahan).
+  - Data demo: `DemoProductionSeeder` (lima tahap, 10 hari kehadiran dengan Stitching kekurangan orang hari ini, waktu baku empat produk, delapan bahan dengan lead time, daftar bahan tiga produk, hasil 9 order lewat layanan yang sama dengan halaman). Sandal Kulit Wanita sengaja tanpa daftar bahan supaya ada order yang C3-nya belum bisa dihitung. `DemoAssessmentSeeder` kini hanya berisi dua penimpaan urgensi. Tes yang butuh C3 sampai C5 diketik memakai `Tests\Support\ManualCriteriaSeeder`.
+  - Keputusan perancangan (bisa ditolak): (1) Halaman Hasil Harian memakai tabel kumulatif dan jendela Catat hasil per order, bukan sel isian langsung di tabel seperti F21 butir 1. Isinya sama (satu hari, beberapa tahap, ditolak seluruhnya bila satu tahap melanggar aturan), selisihnya satu klik per order. (2) Alokasi stok ke order terbuka berurutan Dikerjakan, tenggat terdekat, tanggal masuk, id, tanpa peringkat SAW supaya C3 tidak bergantung pada peringkat yang bergantung C3. (3) Order Ditunda tidak mengambil stok dan diukur terhadap sisa stok. (4) Berkas impor dan ekspor masih memuat kolom Bahan tersedia, Sisa waktu, dan Progres, nilainya diabaikan dengan catatan di pratinjau. Penyesuaiannya di P12-12. (5) Data demo kehadiran baru 10 hari, P12-12 melengkapinya menjadi 14 hari bersama riwayat pelanggan dan survei.
+  - Temuan: (1) Tes kinerja NF01 dasbor 1.000 order (3,3 detik, batas 2) dan laporan 200 order (30,5 detik, batas 30) melewati batas di laptop ini. Jalur itu memakai kriteria manual sehingga tidak menyentuh kode baru. Salinan HEAD sebelum Fase 12 diuji pada mesin yang sama dan hasilnya 10,2 detik, jadi penyebabnya beban mesin, bukan perubahan ini. Perlu diukur ulang di mesin yang lebih longgar. (2) Dua tes lama (CriteriaSeederTest, kolom Kelengkapan di daftar Produk) diperbarui karena perilaku memang berubah.
+- 12 Des 2026, Fase 12 selesai (13 dari 13 tugas, total 80 dari 85). P12-03, P12-09, P12-10, P12-11, P12-01, P12-12, dan P12-13 dikerjakan hari ini. Tes: 851 lulus (4.565 assertion). Semua halaman diuji di peramban nyata (Edge lewat Playwright) untuk keempat peran dan semua pemeriksaan lolos; skrip ada di `docs/alat-dokumen/tangkap-layar` (`periksa-fase12.js`, `fase12.js`, `fase12b.js`, `fase12c.js`).
+  - Isi: status Ditunda di antarmuka (alasan wajib, tombol Tunda dan Lanjutkan, filter, dasbor, laporan), kategori pelanggan dari riwayat 12 bulan dengan penimpaan beralasan, survei bobot (tabel `weight_surveys`, `weight_survey_respondents`, `weight_survey_answers`, contoh PRD 11.8 menghasilkan bobot 0,2021, 0,1596, 0,1596, 0,1383, 0,1170, 0,1064, 0,1170), perkiraan tanggal selesai (`FinishEstimator`, `EvaluationEstimates`, kolom json `evaluation_items.estimate`, dihitung ulang dari beban tersimpan saat peringkat disesuaikan, kolom di hasil evaluasi, daftar order, laporan peringkat, widget dasbor, notifikasi N11 dan N12), pengaturan Wajib lengkap sebelum diajukan, data demo lengkap (kehadiran 14 hari, 70 baris), dan templat impor yang tinggal delapan kolom (importer masih menerima kolom lama).
+  - Dokumen: panduan Bab 13 baru dengan 33 tangkapan layar nyata (bab penutup bergeser menjadi 14 sampai 16), ERD dan LRS digambar ulang dengan 18 tabel, PRD naik ke versi 1.7 (tabel survei, kolom estimate, catatan perubahan).
+  - Keputusan perancangan (bisa ditolak): (1) Survei yang diterapkan memindahkan cara bobot ke tingkat kepentingan. (2) Daftar order kini mengurutkan order Antri, Dikerjakan, dan Ditunda lebih dulu menurut tenggat, riwayat Selesai di bawah. (3) Data demo menaikkan stok minimum Steel toe cap menjadi 700 supaya notifikasi N12 terlihat. (4) Tabel Hasil Harian per order dengan jendela Catat hasil, bukan sel isian langsung (F21 butir 1), tetap dipakai.
+  - Temuan: tes kinerja NF01 sensitif terhadap beban mesin. Pada putaran terakhir semuanya lulus, batasnya tidak diubah.

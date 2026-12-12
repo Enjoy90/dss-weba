@@ -27,6 +27,14 @@ class CustomerPolicy
         return $user->isAdmin() || $user->isManager();
     }
 
+    /**
+     * Setting or clearing the manual category is for the production manager and the leader (PRD F03).
+     */
+    public function overrideCategory(User $user, Customer $customer): bool
+    {
+        return $user->isManager() || $user->isLeader();
+    }
+
     public function delete(User $user, Customer $customer): bool
     {
         return false;

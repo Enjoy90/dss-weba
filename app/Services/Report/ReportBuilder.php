@@ -9,6 +9,7 @@ use App\Models\Evaluation;
 use App\Models\EvaluationItem;
 use App\Models\ProductionOrder;
 use App\Models\User;
+use App\Services\Evaluation\EvaluationEstimates;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -32,6 +33,7 @@ class ReportBuilder
             $item->order_snapshot['customer'],
             $item->order_snapshot['product'],
             Carbon::parse($item->order_snapshot['deadline_date']),
+            EvaluationEstimates::label($item->estimate),
             $item->rank_group->label(),
             (float) $item->score,
             $item->system_rank,
@@ -51,6 +53,7 @@ class ReportBuilder
                 ReportColumn::text('Pelanggan'),
                 ReportColumn::text('Produk'),
                 ReportColumn::date('Tenggat'),
+                ReportColumn::text('Perkiraan selesai'),
                 ReportColumn::text('Kelompok'),
                 ReportColumn::decimal('Skor'),
                 ReportColumn::integer('Peringkat sistem'),
@@ -221,12 +224,9 @@ class ReportBuilder
             new ReportTable('Rekap per pelanggan', [
                 ReportColumn::text('Pelanggan'),
                 ReportColumn::integer('Jumlah order'),
-                ReportColumn::integer('Antri'),
-                ReportColumn::integer('Dikerjakan'),
-                ReportColumn::integer('Selesai'),
-                ReportColumn::integer('Dibatalkan'),
+                ...array_map(fn (OrderStatus $status): ReportColumn => ReportColumn::integer($status->label()), OrderStatus::cases()),
                 ReportColumn::integer('Jumlah (pasang)'),
-            ], $perCustomer, totals: $perCustomer === [] ? null : ['Total', ...array_map(fn (int $index): int => $sumColumn($perCustomer, $index), [1, 2, 3, 4, 5, 6])], empty: 'Tidak ada order yang masuk pada periode ini.'),
+            ], $perCustomer, totals: $perCustomer === [] ? null : ['Total', ...array_map(fn (int $index): int => $sumColumn($perCustomer, $index), range(1, count(OrderStatus::cases()) + 2))], empty: 'Tidak ada order yang masuk pada periode ini.'),
         ], $printer);
     }
 

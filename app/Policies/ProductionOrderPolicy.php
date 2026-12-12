@@ -33,6 +33,14 @@ class ProductionOrderPolicy
     }
 
     /**
+     * Pausing and resuming an order is for the production manager and the supervisor (PRD F05).
+     */
+    public function pause(User $user, ProductionOrder $order): bool
+    {
+        return $user->isManager() || $user->isSupervisor();
+    }
+
+    /**
      * Putting on and taking off a manual lock is for the production manager and the leader (PRD F18).
      */
     public function lock(User $user, ProductionOrder $order): bool

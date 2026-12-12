@@ -24,13 +24,13 @@ use App\Services\Dashboard\DashboardFigures;
 use App\Services\Evaluation\EvaluationService;
 use App\Services\Evaluation\EvaluationWorkflow;
 use App\Services\Evaluation\HeldOrders;
-use Database\Seeders\CriteriaSeeder;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
     Filament::setCurrentPanel('admin');
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $this->criteria = Criterion::query()->get()->keyBy('code');
     $this->manager = User::factory()->manager()->create();
     $this->leader = User::factory()->leader()->create();
@@ -364,7 +364,7 @@ it('counts the orders of every status in the chart', function (): void {
     $this->actingAs($this->manager);
     $chart = new OrderStatusChart;
 
-    expect($chart->counts())->toBe(['queued' => 2, 'in_progress' => 1, 'done' => 1, 'canceled' => 2]);
+    expect($chart->counts())->toBe(['queued' => 2, 'in_progress' => 1, 'paused' => 0, 'done' => 1, 'canceled' => 2]);
 });
 
 it('shows only the leader the evaluations that wait for approval', function (): void {

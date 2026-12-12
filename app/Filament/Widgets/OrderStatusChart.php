@@ -27,6 +27,7 @@ class OrderStatusChart extends ChartWidget
     private const COLORS = [
         'queued' => '#6b7280',
         'in_progress' => '#2563eb',
+        'paused' => '#d97706',
         'done' => '#16a34a',
         'canceled' => '#dc2626',
     ];

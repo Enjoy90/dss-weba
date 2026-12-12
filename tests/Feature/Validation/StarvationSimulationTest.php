@@ -1,11 +1,11 @@
 <?php
 
 use App\Services\Validation\StarvationSimulation;
-use Database\Seeders\CriteriaSeeder;
 use Illuminate\Support\Facades\Artisan;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $this->simulation = new StarvationSimulation;
 });
 

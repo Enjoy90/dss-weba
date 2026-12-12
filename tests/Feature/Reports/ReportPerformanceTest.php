@@ -11,15 +11,15 @@ use App\Services\Evaluation\HeldOrders;
 use App\Services\Report\ReportBuilder;
 use App\Services\Report\ReportPdf;
 use App\Services\Report\ReportXlsx;
-use Database\Seeders\CriteriaSeeder;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\ManualCriteriaSeeder;
 
 /**
  * Many open orders with fresh manual values, inserted without model events so the set-up stays fast.
  */
 function reportManyOrders(int $count): void
 {
-    test()->seed(CriteriaSeeder::class);
+    test()->seed(ManualCriteriaSeeder::class);
 
     $manager = User::factory()->manager()->create();
     $customers = Customer::factory()->count(5)->sequence(fn ($sequence) => ['urgency_level' => ($sequence->index % 5) + 1])->create();

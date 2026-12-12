@@ -7,12 +7,14 @@ use App\Enums\LockType;
 use App\Enums\OrderPriority;
 use App\Enums\OrderStatus;
 use App\Filament\Actions\OrderLockActions;
+use App\Filament\Actions\OrderPauseActions;
 use App\Filament\Resources\ProductionOrders\Pages\CreateProductionOrder;
 use App\Filament\Resources\ProductionOrders\Pages\EditProductionOrder;
 use App\Filament\Resources\ProductionOrders\Pages\ListProductionOrders;
 use App\Filament\Resources\ProductionOrders\Pages\ViewProductionOrder;
 use App\Filament\Resources\ProductionOrders\RelationManagers\ActivitiesRelationManager;
 use App\Filament\Resources\ProductionOrders\RelationManagers\AssessmentHistoriesRelationManager;
+use App\Filament\Resources\ProductionOrders\RelationManagers\OutputsRelationManager;
 use App\Filament\Widgets\OrderRankTrendChart;
 use App\Models\Assessment;
 use App\Models\Criterion;
@@ -21,6 +23,8 @@ use App\Models\Product;
 use App\Models\ProductionOrder;
 use App\Services\AssessmentFormatter;
 use App\Services\AssessmentResolver;
+use App\Services\Evaluation\EvaluationEstimates;
+use App\Services\Production\FinishEstimator;
 use App\Services\Settings\SystemSettings;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -84,10 +88,13 @@ class ProductionOrderResource extends Resource
                             ->unique(ignoreRecord: true),
                         Select::make('status')
                             ->label('Status')
-                            ->options(OrderStatus::options())
+                            ->options(fn (?ProductionOrder $record): array => $record?->status === OrderStatus::Paused ? OrderStatus::options() : static::statusOptionsWithoutPaused())
                             ->default(OrderStatus::Queued->value)
                             ->required()
-                            ->native(false),
+                            ->native(false)
+                            ->disabled(fn (?ProductionOrder $record): bool => $record?->status === OrderStatus::Paused)
+                            ->dehydrated(fn (?ProductionOrder $record): bool => $record?->status !== OrderStatus::Paused)
+                            ->helperText(fn (?ProductionOrder $record): ?string => $record?->status === OrderStatus::Paused ? 'Order ini ditunda. Pakai tombol Lanjutkan di halaman order untuk mengubah statusnya.' : 'Untuk menunda order, pakai tombol Tunda di halaman order supaya alasannya tercatat.'),
                         Select::make('customer_id')
                             ->label('Pelanggan')
                             ->options(fn (?ProductionOrder $record): array => static::customerOptions($record))
@@ -200,6 +207,12 @@ class ProductionOrderResource extends Resource
                             ->label('Nilai order')
                             ->visible(fn (): bool => auth()->user()->canSeeOrderValue())
                             ->state(fn (ProductionOrder $record): string => $record->totalValue() === null ? '-' : static::rupiah($record->totalValue())),
+                        TextEntry::make('estimate')
+                            ->label('Perkiraan selesai')
+                            ->state(fn (ProductionOrder $record): string => EvaluationEstimates::label(app(EvaluationEstimates::class)->latestByOrder()[$record->id] ?? null))
+                            ->badge()
+                            ->color(fn (ProductionOrder $record): string => static::estimateColor(app(EvaluationEstimates::class)->latestByOrder()[$record->id] ?? null))
+                            ->tooltip('Dari evaluasi terbaru, mengikuti peringkat akhirnya'),
                         TextEntry::make('waiting')
                             ->label('Lama menunggu')
                             ->state(fn (ProductionOrder $record): string => $record->status === OrderStatus::Queued ? $record->waitingDays().' hari' : '-'),
@@ -207,6 +220,14 @@ class ProductionOrderResource extends Resource
                             ->label('Catatan')
                             ->placeholder('-')
                             ->columnSpanFull(),
+                    ]),
+                Section::make('Penundaan')
+                    ->columns(3)
+                    ->visible(fn (ProductionOrder $record): bool => $record->status === OrderStatus::Paused)
+                    ->schema([
+                        TextEntry::make('pause_reason')->label('Alasan ditunda'),
+                        TextEntry::make('pauser.name')->label('Ditunda oleh')->placeholder('-'),
+                        TextEntry::make('paused_at')->label('Waktu ditunda')->dateTime('d M Y, H:i')->placeholder('-'),
                     ]),
                 Section::make('Penguncian')
                     ->columns(3)
@@ -259,6 +280,13 @@ class ProductionOrderResource extends Resource
 
     public static function table(Table $table): Table
     {
+        $estimates = null;
+        $estimateOf = function (ProductionOrder $order) use (&$estimates): ?array {
+            $estimates ??= app(EvaluationEstimates::class)->latestByOrder();
+
+            return $estimates[$order->id] ?? null;
+        };
+
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['customer', 'product']))
             ->columns([
@@ -294,6 +322,16 @@ class ProductionOrderResource extends Resource
                     ->state(fn (ProductionOrder $record): string => static::daysLeftText($record))
                     ->badge()
                     ->color(fn (ProductionOrder $record): string => static::daysLeftColor($record)),
+                TextColumn::make('estimate')
+                    ->label('Perkiraan selesai')
+                    ->wrapHeader()
+                    ->state(fn (ProductionOrder $record): string => EvaluationEstimates::dateLabel($estimateOf($record)))
+                    ->description(fn (ProductionOrder $record): ?string => EvaluationEstimates::lateNote($estimateOf($record)))
+                    ->wrap()
+                    ->badge()
+                    ->color(fn (ProductionOrder $record): string => static::estimateColor($estimateOf($record)))
+                    ->tooltip(fn (ProductionOrder $record): ?string => $estimateOf($record)['reason'] ?? 'Dari evaluasi terbaru')
+                    ->toggleable(),
                 TextColumn::make('waiting')
                     ->label('Menunggu')
                     ->state(fn (ProductionOrder $record): string => $record->status === OrderStatus::Queued ? $record->waitingDays().' hari' : '-')
@@ -327,7 +365,9 @@ class ProductionOrderResource extends Resource
                     ->color(fn (OrderPriority $state): string => $state->color())
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->defaultSort('deadline_date')
+            ->defaultSort(fn (Builder $query): Builder => $query
+                ->orderByRaw('case when status in (?, ?, ?) then 0 else 1 end', [OrderStatus::Queued->value, OrderStatus::InProgress->value, OrderStatus::Paused->value])
+                ->orderBy('deadline_date'))
             ->filters([
                 SelectFilter::make('status')
                     ->label('Status')
@@ -360,17 +400,19 @@ class ProductionOrderResource extends Resource
                     EditAction::make()->label('Ubah'),
                     OrderLockActions::lock(),
                     OrderLockActions::unlock(),
+                    OrderPauseActions::pause(),
+                    OrderPauseActions::resume(),
                     Action::make('changeStatus')
                         ->label('Ubah status')
                         ->icon(Heroicon::OutlinedArrowPath)
-                        ->visible(fn (ProductionOrder $record): bool => auth()->user()->can('changeStatus', $record))
+                        ->visible(fn (ProductionOrder $record): bool => $record->status !== OrderStatus::Paused && auth()->user()->can('changeStatus', $record))
                         ->modalHeading(fn (ProductionOrder $record): string => 'Ubah status '.$record->number)
                         ->modalSubmitActionLabel('Simpan status')
                         ->fillForm(fn (ProductionOrder $record): array => ['status' => $record->status->value])
                         ->schema([
                             Select::make('status')
                                 ->label('Status baru')
-                                ->options(OrderStatus::options())
+                                ->options(static::statusOptionsWithoutPaused())
                                 ->required()
                                 ->native(false),
                         ])
@@ -388,9 +430,20 @@ class ProductionOrderResource extends Resource
             ->emptyStateDescription('Order yang dicatat akan tampil di sini. Pastikan pelanggan dan produk sudah ada.');
     }
 
+    /**
+     * Every status but Ditunda, which only the Tunda button sets because it needs a reason.
+     *
+     * @return array<string, string>
+     */
+    public static function statusOptionsWithoutPaused(): array
+    {
+        return array_diff_key(OrderStatus::options(), [OrderStatus::Paused->value => true]);
+    }
+
     public static function getRelations(): array
     {
         return [
+            OutputsRelationManager::class,
             AssessmentHistoriesRelationManager::class,
             ActivitiesRelationManager::class,
         ];
@@ -410,9 +463,9 @@ class ProductionOrderResource extends Resource
 
             return [
                 'criterion' => $criterion->code.' '.$criterion->name,
-                'value' => AssessmentFormatter::raw($criterion, $value->raw),
+                'value' => $value->raw === null && $value->detail !== null ? 'Belum bisa dihitung' : AssessmentFormatter::raw($criterion, $value->raw),
                 'score' => $value->score === null ? '-' : (string) $value->score,
-                'source' => $value->source->label().($value->stale ? ', perlu diperbarui' : ''),
+                'source' => ($value->raw === null && $value->detail !== null ? 'Belum bisa dihitung' : $value->source->label()).($value->stale ? ', perlu diperbarui' : ''),
             ];
         })->values()->all();
     }
@@ -464,6 +517,18 @@ class ProductionOrderResource extends Resource
             $days < 0 => 'Terlambat '.abs($days).' hari',
             $days === 0 => 'Hari ini',
             default => $days.' hari lagi',
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $estimate
+     */
+    public static function estimateColor(?array $estimate): string
+    {
+        return match (true) {
+            $estimate === null, ($estimate['state'] ?? null) !== FinishEstimator::OK => 'gray',
+            (int) $estimate['late_days'] > 0 => 'danger',
+            default => 'success',
         };
     }
 

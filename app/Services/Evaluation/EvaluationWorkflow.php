@@ -10,6 +10,7 @@ use App\Models\Evaluation;
 use App\Models\ProductionOrder;
 use App\Models\User;
 use App\Services\Notifications\EvaluationNotifier;
+use App\Services\Settings\SystemSettings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -31,6 +32,8 @@ class EvaluationWorkflow
             if ($evaluation->status !== EvaluationStatus::Draft) {
                 $this->fail('Hanya evaluasi berstatus Draf yang bisa diajukan.');
             }
+
+            $this->guardComplete($evaluation, 'diajukan');
 
             $evaluation->update([
                 'status' => EvaluationStatus::Submitted,
@@ -114,6 +117,10 @@ class EvaluationWorkflow
                 $this->fail('Sudah ada evaluasi yang lebih baru. Hanya evaluasi terbaru yang bisa diterapkan.');
             }
 
+            if ($evaluation->status === EvaluationStatus::Draft) {
+                $this->guardComplete($evaluation, 'diterapkan langsung dari Draf');
+            }
+
             $plan = $this->planFor($evaluation);
 
             ProductionOrder::query()
@@ -137,6 +144,38 @@ class EvaluationWorkflow
             'top_n' => $evaluation->top_n,
             'top_orders' => ProductionOrder::query()->where('priority', OrderPriority::Top->value)->orderBy('number')->pluck('number')->all(),
         ]);
+    }
+
+    /**
+     * The numbers of the orders in the evaluation that still have an empty value, in rank order.
+     *
+     * @return array<int, string>
+     */
+    public function incompleteOrders(Evaluation $evaluation): array
+    {
+        return $evaluation->items()
+            ->orderBy('final_rank')
+            ->get(['order_snapshot', 'warnings'])
+            ->filter(fn ($item): bool => collect($item->warnings ?? [])->contains(fn (array $warning): bool => ($warning['type'] ?? null) === 'empty'))
+            ->map(fn ($item): string => $item->order_snapshot['number'])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * With "wajib lengkap sebelum diajukan" on, an evaluation that holds an order with an empty value goes no further.
+     */
+    private function guardComplete(Evaluation $evaluation, string $step): void
+    {
+        if (! SystemSettings::requireCompleteToSubmit()) {
+            return;
+        }
+
+        $incomplete = $this->incompleteOrders($evaluation);
+
+        if ($incomplete !== []) {
+            $this->fail('Evaluasi tidak bisa '.$step.' karena '.count($incomplete).' order belum lengkap: '.implode(', ', array_slice($incomplete, 0, 5)).(count($incomplete) > 5 ? ' dan '.(count($incomplete) - 5).' lainnya' : '').'. Lengkapi nilainya di Penilaian Order, lalu jalankan perhitungan ulang.');
+        }
     }
 
     /**

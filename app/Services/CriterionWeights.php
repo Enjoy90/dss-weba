@@ -43,7 +43,7 @@ class CriterionWeights
      */
     public static function basisPointsFromImportance(Collection $criteria): array
     {
-        $sum = (int) $criteria->sum('importance');
+        $sum = (float) $criteria->sum('importance');
         $points = [];
 
         foreach ($criteria as $criterion) {

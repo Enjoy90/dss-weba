@@ -16,11 +16,11 @@ use App\Models\User;
 use App\Services\Evaluation\EvaluationBlockedException;
 use App\Services\Evaluation\EvaluationNeedsConfirmationException;
 use App\Services\Evaluation\EvaluationService;
-use Database\Seeders\CriteriaSeeder;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $this->criteria = Criterion::query()->get()->keyBy('code');
     $this->manager = User::factory()->manager()->create();
 });

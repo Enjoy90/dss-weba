@@ -6,10 +6,10 @@ use App\Filament\Resources\Criteria\Pages\ManageCriteria;
 use App\Models\Criterion;
 use App\Models\User;
 use App\Services\CriterionWeights;
-use Database\Seeders\CriteriaSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
     Filament::setCurrentPanel('admin');
@@ -47,7 +47,7 @@ it('lets manager and leader edit criteria while admin only looks', function (): 
 });
 
 it('shows the seven starting criteria with their weights and a ready status', function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $this->actingAs(User::factory()->manager()->create());
 
     Livewire::test(ManageCriteria::class)

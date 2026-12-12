@@ -9,7 +9,7 @@ use App\Models\Product;
 use App\Models\ProductionOrder;
 use App\Models\User;
 use App\Services\Evaluation\EvaluationService;
-use Database\Seeders\CriteriaSeeder;
+use Tests\Support\ManualCriteriaSeeder;
 
 /*
  * P10-01: one place that checks every page and every policy ability against the access table of PRD chapter 9
@@ -17,7 +17,7 @@ use Database\Seeders\CriteriaSeeder;
  */
 
 beforeEach(function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $this->users = [
         'admin' => User::factory()->admin()->create(),
         'manager' => User::factory()->manager()->create(),

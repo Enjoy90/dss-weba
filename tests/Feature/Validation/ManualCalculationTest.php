@@ -8,13 +8,13 @@ use App\Models\ProductionOrder;
 use App\Models\User;
 use App\Services\Evaluation\EvaluationService;
 use App\Services\Validation\ManualCalculationWorkbook;
-use Database\Seeders\CriteriaSeeder;
 use Illuminate\Support\Facades\Artisan;
 use OpenSpout\Common\Entity\Cell\FormulaCell;
 use OpenSpout\Reader\XLSX\Reader;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $criteria = Criterion::query()->get()->keyBy('code');
     $this->manager = User::factory()->manager()->create();
 

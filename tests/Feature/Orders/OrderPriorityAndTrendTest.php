@@ -14,10 +14,10 @@ use App\Models\ProductionOrder;
 use App\Models\User;
 use App\Services\Evaluation\EvaluationService;
 use App\Services\OrderLocker;
-use Database\Seeders\CriteriaSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
     Filament::setCurrentPanel('admin');
@@ -29,7 +29,7 @@ beforeEach(function (): void {
 
 function trendSetup(): void
 {
-    test()->seed(CriteriaSeeder::class);
+    test()->seed(ManualCriteriaSeeder::class);
     test()->criteria = Criterion::query()->get()->keyBy('code');
 }
 

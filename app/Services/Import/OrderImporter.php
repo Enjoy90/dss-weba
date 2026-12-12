@@ -217,6 +217,14 @@ class OrderImporter
 
         $status = $this->parseStatus($row['status'] ?? null, $messages);
 
+        if ($status === OrderStatus::Paused->value) {
+            if ($order?->status !== OrderStatus::Paused) {
+                $messages[] = 'Status Ditunda tidak bisa diberikan lewat impor karena alasannya wajib diisi. Tunda order dari aplikasi.';
+            }
+
+            $status = null;
+        }
+
         $values = [];
 
         foreach (self::VALUE_COLUMNS as $field => [$code, $title]) {
@@ -310,7 +318,7 @@ class OrderImporter
             }
         }
 
-        $messages[] = "Status \"{$text}\" tidak dikenal. Pilihan: ".implode(', ', array_map(fn (OrderStatus $status): string => $status->label(), OrderStatus::cases())).'.';
+        $messages[] = "Status \"{$text}\" tidak dikenal. Pilihan: ".implode(', ', array_map(fn (OrderStatus $status): string => $status->label(), array_filter(OrderStatus::cases(), fn (OrderStatus $status): bool => $status !== OrderStatus::Paused))).'.';
 
         return null;
     }

@@ -12,7 +12,10 @@ class DatabaseSeeder extends Seeder
             DemoUserSeeder::class,
             DemoMasterSeeder::class,
             DemoOrderSeeder::class,
+            DemoHistorySeeder::class,
             CriteriaSeeder::class,
+            DemoSurveySeeder::class,
+            DemoProductionSeeder::class,
             DemoAssessmentSeeder::class,
         ]);
     }

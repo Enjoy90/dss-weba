@@ -3,9 +3,9 @@
 | Informasi | Isi |
 |---|---|
 | Aplikasi | SPK Prioritas Produksi (studi kasus PT Weba International) |
-| Versi dokumen | 1.8 |
-| Tanggal | 13 November 2026 |
-| Cakupan | Fase 0 sampai Fase 10: masuk dan pengguna, pelanggan, produk, order produksi, kriteria, bobot, skala nilai, penilaian order, impor dan ekspor Excel, perhitungan SAW dan evaluasi, hasil evaluasi, persetujuan, penerapan prioritas, kunci order, dasbor, order tertahan, laporan PDF serta Excel, log aktivitas, pengaturan sistem, evaluasi terjadwal, notifikasi, serta pengujian dan validasi |
+| Versi dokumen | 1.9 |
+| Tanggal | 12 Desember 2026 |
+| Cakupan | Fase 0 sampai Fase 10 dan Fase 12: masuk dan pengguna, pelanggan, produk, order produksi, kriteria, bobot, skala nilai, penilaian order, impor dan ekspor Excel, perhitungan SAW dan evaluasi, hasil evaluasi, persetujuan, penerapan prioritas, kunci order, dasbor, order tertahan, laporan PDF serta Excel, log aktivitas, pengaturan sistem, evaluasi terjadwal, notifikasi, pengujian dan validasi, serta revisi hasil review dosen (tahap produksi, kehadiran, bahan baku dan stok, hasil harian, nilai kriteria yang dihitung sistem, kategori pelanggan dari riwayat order, survei bobot, order Ditunda, dan perkiraan tanggal selesai) |
 | Alamat lokal | http://localhost:8001/admin |
 
 ## 1. Tentang Dokumen Ini
@@ -23,7 +23,7 @@ Setiap pengujian ditulis dengan urutan yang sama.
 1. **Tujuan** menjelaskan apa yang sedang dibuktikan.
 2. **Masuk sebagai** menyebut akun yang dipakai.
 3. **Langkah** adalah urutan klik yang harus diikuti, satu per satu.
-4. **Hasil yang diharapkan** adalah apa yang harus terlihat. Bila berbeda, lihat Bab 14.
+4. **Hasil yang diharapkan** adalah apa yang harus terlihat. Bila berbeda, lihat Bab 15.
 
 Kerjakan pengujian berurutan dari atas. Beberapa pengujian mengubah data, misalnya menonaktifkan akun. Di bagian itu ada petunjuk untuk mengembalikannya. Bila data sudah terlanjur berantakan, data demo bisa dibuat ulang seperti di Bagian 2.2.
 
@@ -38,9 +38,10 @@ Semua akun memakai kata sandi `password`.
 
 ### 1.4 Yang belum ada di fase ini
 
-Semua fitur yang direncanakan sudah dibuat, dan pengujian serta validasi Fase 10 sudah dijalankan (Bab 12). Yang belum ada:
+Semua fitur yang direncanakan sudah dibuat, pengujian dan validasi Fase 10 sudah dijalankan (Bab 12), dan revisi hasil review dosen (Fase 12) sudah dibangun (Bab 13). Yang belum ada:
 
 - Hasil dengan data perusahaan. Uji akurasi dan korelasi Spearman memakai data demo karena jawaban kuesioner Bagian J belum ada. Uji penerimaan pengguna dan SUS menunggu responden.
+- Angka perusahaan untuk jumlah pekerja, lead time bahan, stok awal, dan batas kategori pelanggan. Data demo memakai angka contoh sampai jawaban dari perusahaan masuk.
 - Pemasangan di server staging, buku panduan per peran, dan dokumen teknis. Semuanya pekerjaan Fase 11.
 
 ## 2. Menyiapkan Aplikasi di Komputer Lokal
@@ -2002,11 +2003,322 @@ Baris terakhir perintah berbunyi "Sasaran T7 tercapai". Batas pembanding untuk k
 4. **Pilihan batas.** Batas 5 hari paling cepat menolong order lama (lama menunggu maksimum 9 hari) tetapi paling sering menggeser pesanan mendesak (13 kali) dan menghasilkan keterlambatan terbanyak (41). Batas 10 hari kebalikannya: paling sedikit menggeser (8 kali) dan terlambat (33), tetapi order lama baru dikerjakan setelah 13 hari. Batas 7 hari berada di tengah keduanya, sehingga simulasi ini **menguatkan nilai bawaan 7 hari**. Keputusan akhirnya tetap pada perusahaan, tergantung mana yang lebih merugikan: pelanggan lama yang menunggu terlalu lama atau pesanan mendesak yang terlambat.
 5. **Catatan batas simulasi.** Skala C7 tetap memakai rentang bawaan (skala 5 mulai 7 hari) untuk semua batas, padahal PRD 11.5 menyarankan rentang C7 ikut digeser bila batasnya diubah. Simulasi juga memakai kapasitas tetap 2 order per hari dan tidak memodelkan kunci manual.
 
-## 13. Menjalankan Pengujian Otomatis
+## 13. Fase 12: Revisi Hasil Review Dosen
+
+Bab ini membuktikan jawaban atas review dosen. Nilai kriteria tidak lagi diketik: C2 sampai C5 dihitung dari data yang dicatat di aplikasi, yaitu riwayat order pelanggan, tahap produksi, kehadiran tenaga kerja, stok bahan, dan hasil produksi per tahap. Bobot kriteria punya asal-usul lewat survei. Hasil evaluasi kini disertai perkiraan tanggal selesai, dan perkiraan itu bergeser bila tenaga kerja di sebuah tahap kurang.
+
+Menu baru: **Hasil Harian**, **Kehadiran Tenaga Kerja**, **Tahap Produksi**, **Bahan Baku dan Stok**, dan **Survei Bobot**. Order juga punya status baru, **Ditunda**.
+
+Tanggal dan angka perkiraan selesai bergantung pada hari Anda menjalankan pengujian, karena sistem menghitungnya dari tanggal hari itu. Yang dibandingkan di bab ini adalah bentuk hasilnya, bukan tanggal persisnya.
+
+### 13.1 Menyiapkan data
+
+Mulai dari data demo yang bersih, lalu jalankan satu perhitungan terjadwal.
+
+```
+php artisan migrate:fresh --seed
+php artisan evaluation:run-scheduled --force
+```
+
+**Hasil yang diharapkan:** baris terakhir berbunyi "Evaluasi terjadwal dibuat: Evaluasi terjadwal (tanggal dan jam) (21 order)." Data demo Fase 12 berisi lima tahap produksi, kehadiran 14 hari terakhir (70 baris), delapan bahan baku dengan lead time dan stok, waktu baku dan daftar bahan untuk tiap produk, hasil produksi per tahap, riwayat order pelanggan 12 bulan, dan satu survei bobot contoh yang belum diterapkan.
+
+Masuk sebagai Manajer (`manajer@spk.test`) kecuali disebut lain.
+
+### 13.2 Uji 12.1: Tahap produksi dan waktu baku
+
+**Tujuan:** melihat lima tahap produksi perusahaan dan waktu kerja per pasang di tiap tahap.
+**Masuk sebagai:** Manajer.
+
+1. Buka menu **Tahap Produksi** (grup **Data Master**).
+
+![Daftar tahap produksi](160-tahap-produksi.png)
+
+**Hasil yang diharapkan:** lima tahap berurutan: Stitching, Strobel, Assembling, Inject, dan Finishing, masing-masing dengan kegiatan dan jumlah pekerja tetap (30, 8, 12, 6, dan 8). Urutan inilah urutan alur produksi.
+
+2. Buka menu **Produk**, klik titik tiga pada baris **Sandal Kulit Wanita**, lalu pilih **Waktu baku**.
+
+![Waktu baku satu produk](161-waktu-baku.png)
+
+**Hasil yang diharapkan:** muncul lima isian, satu per tahap, dalam menit kerja satu orang untuk satu pasang. Sandal Kulit Wanita tidak melewati Strobel, jadi isiannya 0. Klik **Batal**.
+
+### 13.3 Uji 12.2: Bahan baku, stok, dan penerimaan
+
+**Tujuan:** membaca stok tiap bahan dan membandingkannya dengan kebutuhan order yang terbuka.
+**Masuk sebagai:** Manajer.
+
+1. Buka menu **Bahan Baku dan Stok**.
+
+![Daftar bahan baku dan stok](120-bahan-daftar.png)
+
+**Hasil yang diharapkan:** delapan bahan dengan kode, lead time, stok saat ini, kebutuhan order terbuka, kekurangan, dan kolom **Kondisi**. Bahan yang stoknya tidak cukup untuk semua order terbuka diberi label merah **Kurang untuk order**, dan yang cukup diberi label hijau **Cukup**. Kolom Kekurangan memperlihatkan selisihnya.
+
+2. Buka detail **Kulit asli sapi** (menu titik tiga, **Lihat**).
+
+![Detail bahan: stok dan kebutuhan per order](121-bahan-detail.png)
+
+**Hasil yang diharapkan:** stok, stok minimum, lead time, dan daftar order terbuka yang membutuhkan bahan itu. Stok dibagi ke order secara berurutan: order yang sedang dikerjakan lebih dulu, lalu tenggat yang paling dekat. Order terakhir yang kebagian stok kurang diberi tulisan merah pada kolom **Kurang**. Di bagian bawah ada riwayat pergerakan stok.
+
+3. Kembali ke daftar, klik titik tiga pada **Benang jahit**, lalu pilih **Terima stok**.
+
+![Mencatat penerimaan bahan](122-terima-stok.png)
+
+**Hasil yang diharapkan:** muncul isian tanggal terima, jumlah, dan keterangan. Stok bertambah sebesar jumlah yang diterima setelah disimpan, dan kebutuhan order yang tadinya kurang ikut berubah. Klik **Batal** bila tidak ingin mengubah data.
+
+Stok yang jatuh di bawah stok minimum memicu notifikasi N12 untuk Manajer (Uji 12.11).
+
+### 13.4 Uji 12.3: Daftar bahan per produk
+
+**Tujuan:** memastikan sistem tahu bahan apa saja yang dipakai satu pasang produk.
+**Masuk sebagai:** Manajer.
+
+1. Buka menu **Produk**. Perhatikan kolom kelengkapan: Sandal Kulit Wanita berlabel jingga **Daftar bahan belum ada**, sedangkan produk lain berlabel hijau.
+2. Klik titik tiga pada **Sandal Kulit Wanita**, lalu pilih **Daftar bahan**.
+
+![Daftar bahan produk yang masih kosong](162-daftar-bahan-produk.png)
+
+**Hasil yang diharapkan:** daftar kosong dengan tombol **Tambah bahan**. Tiap baris daftar berisi bahan, tahap tempat bahan itu dipakai, dan jumlah per pasang. Produk ini sengaja dibiarkan kosong supaya terlihat apa akibatnya pada penilaian (Uji 12.6). Klik **Batal**.
+
+### 13.5 Uji 12.4: Kehadiran tenaga kerja
+
+**Tujuan:** melihat pekerja yang hadir tiap tahap tiap hari, dasar perhitungan perkiraan selesai.
+**Masuk sebagai:** Manajer atau Supervisor.
+
+1. Buka menu **Kehadiran Tenaga Kerja**.
+
+![Kehadiran tenaga kerja per tahap per hari](123-kehadiran.png)
+
+**Hasil yang diharapkan:** 70 baris (14 hari kali lima tahap) yang memuat tanggal, tahap, jumlah pekerja hadir, dan pencatatnya. Tombol **Catat kehadiran** menambah catatan hari ini. Satu tahap hanya boleh punya satu catatan per hari.
+
+Jam kerja per hari dan hari kerja dalam seminggu diatur di halaman **Pengaturan** (Bab 11).
+
+### 13.6 Uji 12.5: Mencatat hasil harian
+
+**Tujuan:** mencatat pasang yang selesai di tiap tahap dan melihat angkanya berubah di mana-mana.
+**Masuk sebagai:** Manajer atau Supervisor.
+
+1. Buka menu **Hasil Harian**.
+
+![Daftar hasil harian per order dan tahap](124-hasil-harian.png)
+
+**Hasil yang diharapkan:** satu baris per order terbuka, dengan angka kumulatif tiap tahap dibanding jumlah order, misalnya `100 / 200`. Angka hijau berarti tahap itu sudah penuh. Order Antri yang belum dikerjakan menunjukkan `0 / jumlah`.
+
+2. Klik **Catat hasil** pada order Antri teratas.
+
+![Formulir catat hasil](125-catat-hasil.png)
+
+3. Isi **Stitching** dengan 40 dan **Strobel** dengan 30, lalu klik **Simpan**.
+
+![Formulir yang sudah diisi](143-catat-hasil-isi.png)
+
+**Hasil yang diharapkan:** muncul pesan tersimpan, dan di tabel angka kedua tahap itu berubah menjadi `40 / jumlah` dan `30 / jumlah`. Status order otomatis berubah dari Antri menjadi Dikerjakan. Tiga aturan dijaga sistem: hasil tahap berikutnya tidak boleh melebihi tahap sebelumnya, total satu tahap tidak boleh melebihi jumlah order, dan stok bahan berkurang otomatis sesuai daftar bahan produk.
+
+![Tabel sesudah hasil dicatat](144-hasil-harian-sesudah.png)
+
+4. Buka detail sebuah order, misalnya ORD-2026-0005, lalu gulir ke bawah.
+
+![Detail order dengan tab Hasil produksi](164-detail-order-hasil.png)
+
+**Hasil yang diharapkan:** di bawah tren peringkat ada tab **Hasil produksi** berisi catatan per tanggal dan tahap, lengkap dengan tombol **Ubah** dan **Hapus**. Kolom **Perkiraan selesai** di bagian atas menampilkan tanggal dari evaluasi terbaru.
+
+### 13.7 Uji 12.6: Nilai C2 sampai C5 dihitung sistem
+
+**Tujuan:** membuktikan nilai kriteria tidak diketik dan bisa ditelusuri.
+**Masuk sebagai:** Manajer.
+
+1. Buka menu **Penilaian Order**.
+
+![Penilaian order: semua nilai otomatis](126-penilaian-order.png)
+
+**Hasil yang diharapkan:** tidak ada lagi isian nilai manual. Tiap sel memuat nilai asli (misalnya `4 hari`, `2,8 jam`) dan di bawahnya tulisan skala beserta kata **otomatis**. Klik nilai C3, C4, atau C5 untuk melihat cara menghitungnya. Satu-satunya nilai yang masih bisa diubah di halaman ini adalah urgensi (C2) satu order, seperti di Uji 4.5.
+
+- **C3, kesiapan bahan baku:** jumlah hari menunggu bahan paling lama di antara bahan yang kurang, dari lead time bahan itu. Bila semua bahan cukup nilainya `0 hari`.
+- **C4, sisa waktu pengerjaan:** jam kerja terbanyak di antara tahap, dari sisa pasang dikali waktu baku dibagi pekerja yang hadir.
+- **C5, progres penyelesaian:** rata-rata hasil kelima tahap dibobot dengan waktu baku, dalam persen.
+
+2. Perhatikan order **ORD-2026-0014** (produk Sandal Kulit Wanita).
+
+**Hasil yang diharapkan:** C3 berwarna merah dengan tulisan **Belum bisa dihitung**, skala 1, dan kolom **Kelengkapan** berlabel merah **Belum lengkap**. Penyebabnya daftar bahan produk itu kosong (Uji 12.3). Order yang belum lengkap tetap ikut dihitung dengan nilai terburuk dan diberi peringatan, kecuali pengaturan **Wajib lengkap sebelum diajukan** menyala (Uji 12.12).
+
+![Detail order: nilai tiap kriteria](163-detail-order.png)
+
+3. Buka detail ORD-2026-0005. Bagian **Penilaian** memuat nilai asli, skala, dan sumber **Otomatis** untuk C1 sampai C7.
+
+### 13.8 Uji 12.7: Kategori pelanggan dari riwayat order
+
+**Tujuan:** memastikan urgensi pelanggan (C2) tidak diketik, melainkan dihitung dari riwayat order, dan tetap bisa ditimpa dengan alasan.
+**Masuk sebagai:** Manajer.
+
+1. Buka menu **Pelanggan**.
+
+![Daftar pelanggan dengan kategori otomatis](127-pelanggan-kategori.png)
+
+**Hasil yang diharapkan:** kolom **Kategori** menampilkan skor 1 sampai 5 dengan nama kelompoknya, mulai dari **Sesekali** (2) sampai **Utama** (5), dan keterangan **Dari riwayat order**. Dua kolom di sebelahnya, **Order 12 bulan** dan jumlah pasangnya, adalah dasar hitungannya. Batas tiap kelompok ada di PRD Bab 7.10.
+
+2. Klik titik tiga pada **PT Garuda Safety Indonesia**.
+
+![Menu aksi pelanggan](128-pelanggan-menu.png)
+
+**Hasil yang diharapkan:** selain **Ubah** ada **Timpa kategori**. Pilihan ini hanya untuk Manajer dan Pimpinan.
+
+3. Pilih **Timpa kategori**, pilih kategori **4 - Tetap**, isi alasan "Pelanggan baru dengan kontrak besar tahun depan", lalu klik **Simpan penimpaan**.
+
+![Menimpa kategori dengan alasan](145-timpa-kategori.png)
+
+**Hasil yang diharapkan:** kategori pelanggan berubah dan keterangannya menjadi **Ditimpa:** disusul alasan. Alasan wajib diisi, dan penimpaan tercatat di Log Aktivitas. Pilihan **Kembalikan ke hitungan** muncul di menu yang sama untuk membatalkannya.
+
+![Kategori yang sudah ditimpa](146-kategori-ditimpa.png)
+
+### 13.9 Uji 12.8: Menunda dan melanjutkan order
+
+**Tujuan:** menahan order yang tidak bisa dikerjakan tanpa menghapusnya dari catatan.
+**Masuk sebagai:** Manajer atau Supervisor.
+
+1. Buka **Order Produksi**, klik titik tiga pada sebuah order Antri, lalu pilih **Tunda**.
+
+![Menu aksi order](129-order-menu.png)
+
+![Formulir penundaan](140-tunda-order.png)
+
+2. Isi alasan "Menunggu persetujuan contoh dari pelanggan", lalu klik **Tunda order**.
+
+**Hasil yang diharapkan:** status order menjadi **Ditunda**. Order yang ditunda tidak ikut perhitungan peringkat, tidak mengambil stok bahan, dan kehilangan kunci serta label Prioritas Utama. Lama menunggunya tetap dihitung dari tanggal masuk. Di dasbor, grafik order per status memiliki batang **Ditunda**.
+
+![Daftar order dengan order yang ditunda](141-order-ditunda.png)
+
+3. Klik titik tiga pada order itu, lalu pilih **Lanjutkan**.
+
+![Menu Lanjutkan](142-menu-lanjutkan.png)
+
+**Hasil yang diharapkan:** status kembali menjadi Antri dan order masuk lagi di perhitungan berikutnya. Penundaan dan pelanjutan tercatat di riwayat perubahan order dan di Log Aktivitas. Dua peran lain, Admin dan Pimpinan, tidak melihat tombol Tunda.
+
+### 13.10 Uji 12.9: Survei bobot
+
+**Tujuan:** membuktikan bobot kriteria berasal dari jawaban responden, bukan angka tebakan.
+**Masuk sebagai:** Manajer atau Pimpinan.
+
+1. Buka menu **Survei Bobot** (grup **Prioritas**).
+
+![Daftar survei bobot](130-survei-daftar.png)
+
+**Hasil yang diharapkan:** ada satu survei contoh, **Survei bobot contoh Desember 2026**, berstatus belum diterapkan.
+
+2. Buka survei itu.
+
+![Hasil survei: rata-rata dan bobot](131-survei-detail.png)
+
+**Hasil yang diharapkan:** tabel **Hasil survei** memuat rata-rata tingkat kepentingan tiap kriteria dari empat responden, bobot yang dihasilkan, dan bobot yang berlaku saat ini sebagai pembanding. Pada contoh ini rata-ratanya 4,75, 3,75, 3,75, 3,25, 2,75, 2,50, dan 2,75, sehingga bobotnya **0,2021, 0,1596, 0,1596, 0,1383, 0,1170, 0,1064, dan 0,1170**. Jumlahnya tepat 1. Bobot dihitung dari rata-rata dibagi jumlah rata-rata semua kriteria aktif, dan sisa pembulatan diberikan ke bobot terbesar. Di bawahnya ada daftar responden beserta jawabannya.
+
+3. Klik **Tambah responden**.
+
+![Menambah responden](132-survei-responden.png)
+
+**Hasil yang diharapkan:** muncul isian nama, jabatan, dan tingkat kepentingan 1 sampai 5 untuk setiap kriteria. Satu responden hanya boleh punya satu jawaban per kriteria. Klik **Batal**.
+
+4. Klik **Terapkan ke kriteria**, lalu **Terapkan** pada konfirmasinya.
+
+![Konfirmasi menerapkan survei](133-survei-terapkan.png)
+
+![Survei sudah diterapkan](134-survei-diterapkan.png)
+
+**Hasil yang diharapkan:** survei berstatus **Sudah diterapkan** dan tidak bisa diubah lagi. Buka menu **Kriteria dan Bobot**.
+
+![Bobot kriteria sesudah survei diterapkan](135-kriteria-hasil-survei.png)
+
+**Hasil yang diharapkan:** C1 berbobot 0,2021 dan seterusnya sesuai hasil survei. Cara pengaturan bobot berpindah ke **tingkat kepentingan**, dan tingkat kepentingan tiap kriteria kini memuat rata-rata berdesimal. Penerapan tercatat di Log Aktivitas.
+
+Menerapkan survei mengubah bobot untuk perhitungan berikutnya saja. Evaluasi yang sudah tersimpan tidak berubah, karena tiap evaluasi menyimpan salinan bobotnya sendiri.
+
+### 13.11 Uji 12.10: Perkiraan tanggal selesai
+
+**Tujuan:** melihat kapan tiap order diperkirakan selesai, dan melihat perkiraan itu bergeser saat peringkat berubah.
+**Masuk sebagai:** Manajer.
+
+1. Buka **Jalankan Perhitungan**.
+
+![Halaman Jalankan Perhitungan](147-jalankan-perhitungan.png)
+
+2. Klik **Jalankan Perhitungan**.
+
+![Konfirmasi perhitungan](148-konfirmasi-hitung.png)
+
+**Hasil yang diharapkan:** muncul rangkuman order yang belum lengkap dan nilai manual yang sudah lama. Centang pernyataannya, lalu klik **Hitung sekarang**. Sistem membuat evaluasi baru berstatus Draf.
+
+3. Buka **Hasil Evaluasi**, lalu buka evaluasi yang baru.
+
+![Hasil evaluasi dengan ringkasan perkiraan](149-evaluasi-perkiraan.png)
+
+**Hasil yang diharapkan:** di bagian **Ringkasan** ada baris **Perkiraan seluruh antrean**, misalnya "14 hari kerja sampai semua order selesai, tahap penghambat Stitching, 5 order diperkirakan telat". Pada tabel peringkat ada kolom **Perkiraan selesai**: label hijau berarti selesai sebelum tenggat, label merah berarti telat dan menyebut berapa hari. Perkiraan dihitung per tahap dalam urutan peringkat: beban jam kerja tiap tahap dikumpulkan, dibagi pekerja yang hadir kali jam kerja per hari, lalu dihitung hanya pada hari kerja mulai dari tanggal evaluasi. Bila sebuah tahap berbeban tetapi tidak ada pekerja hadir, atau produk belum punya waktu baku, hasilnya **Belum bisa diperkirakan** disertai alasannya.
+
+4. Pada tabel peringkat, klik ikon panah atas bawah di baris ke-8, isi peringkat baru 6 dan alasan "Pelanggan mendesak, diminta Pimpinan", lalu klik **Simpan peringkat**.
+
+![Menyesuaikan peringkat](150-sesuaikan-peringkat.png)
+
+**Hasil yang diharapkan:** muncul pesan "Peringkat ... disesuaikan". Perkiraan seluruh order dihitung ulang mengikuti urutan baru: order yang naik selesai lebih cepat dan order yang tergeser selesai lebih lambat. Perkiraan dihitung dari beban yang tersimpan pada evaluasi itu, jadi tidak berubah hanya karena data hari ini berubah.
+
+![Perkiraan sesudah peringkat disesuaikan](151-perkiraan-berubah.png)
+
+5. Buka **Order Produksi** dan **Laporan**.
+
+![Laporan peringkat](165-laporan.png)
+
+**Hasil yang diharapkan:** daftar order punya kolom **Perkiraan selesai** (tanggal singkat dan, bila telat, selisih harinya), dan daftar itu mengurutkan order terbuka lebih dulu menurut tenggat. Laporan **Peringkat evaluasi** (PDF dan Excel) memuat kolom yang sama setelah **Tenggat**.
+
+6. Buka **Dasbor**.
+
+![Dasbor dengan daftar diperkirakan telat](152-dasbor-perkiraan-telat.png)
+
+**Hasil yang diharapkan:** di bagian bawah ada daftar **Diperkirakan telat** yang memuat order yang menurut evaluasi terbaru selesai setelah tenggatnya, lengkap dengan selisih harinya.
+
+### 13.12 Uji 12.11: Notifikasi perkiraan telat dan stok minimum
+
+**Tujuan:** memastikan pengguna yang perlu bertindak diberi tahu.
+**Masuk sebagai:** Manajer.
+
+1. Klik ikon lonceng di kanan atas.
+
+![Daftar notifikasi](153-notifikasi.png)
+
+**Hasil yang diharapkan:** di antara notifikasi lain ada dua yang baru.
+
+- **N11, Ada order diperkirakan telat:** menyebut jumlah order, nama evaluasi, dan lima nomor order pertama beserta keterlambatannya. Dikirim ke Manajer dan Pimpinan.
+- **N12, Stok bahan di bawah minimum:** menyebut bahan yang stoknya di bawah stok minimum beserta lead time-nya, supaya tahu berapa lama pesanan baru akan tiba. Dikirim ke Manajer. Pada data demo, **Steel toe cap** (stok 600, minimum 700) memicunya.
+
+### 13.13 Uji 12.12: Wajib lengkap sebelum diajukan
+
+**Tujuan:** mencegah evaluasi yang memuat order belum lengkap diajukan atau diterapkan.
+**Masuk sebagai:** Admin (`admin@spk.test`) untuk pengaturan, lalu Manajer.
+
+1. Buka **Pengaturan**, bagian **Aturan keputusan**.
+
+![Pengaturan: Wajib lengkap sebelum diajukan](154-pengaturan-wajib-lengkap.png)
+
+**Hasil yang diharapkan:** ada sakelar **Wajib lengkap sebelum diajukan**, bawaannya mati.
+
+2. Nyalakan sakelar itu dan klik **Simpan pengaturan**.
+3. Keluar, masuk sebagai Manajer, dan buka evaluasi berstatus Draf yang memuat order belum lengkap (pada data demo ada empat). Klik **Ajukan untuk disetujui**.
+
+**Hasil yang diharapkan:** pengajuan ditolak dengan pesan "Evaluasi tidak bisa diajukan karena 4 order belum lengkap" disusul nomor ordernya. Evaluasi tetap Draf. Aturan yang sama berlaku bila evaluasi diterapkan langsung dari Draf (saat persetujuan Pimpinan dimatikan). Lengkapi nilainya di **Penilaian Order** atau **Daftar bahan** produk, jalankan perhitungan ulang, lalu ajukan lagi.
+
+**Mengembalikan data:** matikan lagi sakelar itu di Pengaturan.
+
+### 13.14 Uji 12.13: Impor Excel tanpa kolom nilai
+
+**Tujuan:** memastikan templat impor sesuai dengan data yang kini dihitung sistem.
+**Masuk sebagai:** Manajer.
+
+1. Buka **Impor Order** dan unduh templat.
+
+**Hasil yang diharapkan:** templat berisi delapan kolom: Nomor order, Kode pelanggan, Kode produk, Jumlah (pasang), Tanggal masuk, Tenggat, Harga satuan (Rp), dan Status. Kolom urgensi, kesiapan bahan, dan sisa pekerjaan dihapus karena dihitung sistem. Berkas lama yang masih memuat kolom itu tetap bisa diimpor, kolomnya diabaikan.
+
+### 13.15 Hak akses Fase 12
+
+Rincian peran untuk fitur Fase 12 ada di Lampiran (Bab 16). Singkatnya: Admin dan Manajer mengelola tahap, bahan, waktu baku, dan daftar bahan; Manajer dan Supervisor mencatat kehadiran dan hasil harian serta menunda dan melanjutkan order; Manajer dan Pimpinan menimpa kategori pelanggan dan mengelola survei bobot.
+
+## 14. Menjalankan Pengujian Otomatis
 
 Selain diuji dengan tangan seperti di atas, aplikasi punya pengujian otomatis yang menjalankan ratusan pemeriksaan dalam hitungan detik. Pengujian ini memakai basis data terpisah bernama `dss_test`, jadi tidak menyentuh data demo Anda.
 
-### 13.1 Cara menjalankan
+### 14.1 Cara menjalankan
 
 1. Pastikan MySQL menyala dan basis data `dss_test` ada.
 2. Di terminal folder `dss`, jalankan perintah berikut.
@@ -2015,11 +2327,11 @@ Selain diuji dengan tangan seperti di atas, aplikasi punya pengujian otomatis ya
 php artisan test --compact
 ```
 
-3. Tunggu sekitar setengah menit.
+3. Tunggu sekitar lima menit. Tes kinerja dasbor dan laporan memakai ribuan order sehingga memakan waktu paling lama.
 
-**Hasil yang diharapkan:** ringkasan di akhir menyatakan semua tes lulus, saat ini 672 tes dengan 3.423 pemeriksaan (tulisan seperti `Tests: 79 passed`). Bila ada yang gagal, ringkasan menyebut nama tes dan penyebabnya.
+**Hasil yang diharapkan:** ringkasan di akhir menyatakan semua tes lulus, saat ini 851 tes dengan 4.565 pemeriksaan (tulisan seperti `Tests: 851 passed`). Bila ada yang gagal, ringkasan menyebut nama tes dan penyebabnya.
 
-### 13.2 Apa saja yang diuji
+### 14.2 Apa saja yang diuji
 
 - **Masuk dan profil:** login berhasil dan gagal, akun nonaktif, batas lima percobaan, halaman yang tertutup bagi tamu, ganti nama dan kata sandi.
 - **Pengguna:** hak akses Admin, tambah, ubah, nonaktifkan, atur ulang kata sandi, serta aturan Admin terakhir dan larangan menonaktifkan diri sendiri.
@@ -2039,10 +2351,11 @@ php artisan test --compact
 - **Pengaturan:** nilai bawaan, batas tiap isian, aturan menunggu minimal Tertahan yang harus lebih pendek dari batas tunggu, bagian yang boleh diubah Admin dan Pimpinan (termasuk penolakan di sisi server), pencatatan setiap perubahan, unggah logo, dan pengaruh tiap pengaturan pada perhitungan, dasbor, filter, dan pengecualian order belum lengkap.
 - **Evaluasi terjadwal:** terdaftar di penjadwal, tidak berjalan sebelum jamnya, berjalan pada jam yang diatur atau menit sesudahnya, hanya sekali sehari, berhenti saat sakelar mati, bisa dipaksa, hasil berstatus Draf dengan pemicu Terjadwal, pencatatan dan notifikasi bila tidak ada order atau perhitungan gagal, dan penghapusan notifikasi yang lebih tua dari 30 hari.
 - **Notifikasi:** N1 sampai N10 sampai ke peran yang tepat dan tidak ke peran lain, akun nonaktif yang dilewati, N8 dan N9 yang hanya dikirim untuk order yang baru tertahan atau baru dieskalasi, daftar nomor order yang dipendekkan, notifikasi yang langsung tersimpan tanpa antrean, dan langkah persetujuan atau perhitungan yang tetap tersimpan walaupun pengiriman notifikasi gagal.
+- **Fase 12:** nilai C3, C4, dan C5 yang dihitung dari tahap, kehadiran, stok, dan hasil produksi (contoh PRD 11.8 jadi tes), kategori pelanggan dari riwayat 12 bulan beserta penimpaan beralasan, status Ditunda yang tidak ikut perhitungan, survei bobot (contoh PRD 11.8 menghasilkan bobot 0,2021, 0,1596, 0,1596, 0,1383, 0,1170, 0,1064, dan 0,1170), perkiraan tanggal selesai termasuk saat jumlah pekerja berkurang dan saat peringkat disesuaikan, notifikasi N11 dan N12, aturan wajib lengkap sebelum diajukan, templat impor delapan kolom, dan data demo lengkap.
 - **Data demo:** jumlah dan sebaran data, kriteria awal dan skalanya, nilai penilaian demo, dan setiap halaman terbuka tanpa kosong untuk keempat peran.
 - **Validasi (Fase 10):** matriks hak akses 20 halaman dan 36 aksi untuk keempat peran, tamu, dan akun nonaktif, berkas Excel hitung manual yang menghasilkan skor yang sama dengan sistem saat dihitung LibreOffice, korelasi Spearman termasuk peringkat seri, skor SUS, dan simulasi order tertahan 30 hari yang mencapai sasaran T7.
 
-### 13.3 Menjalankan sebagian tes
+### 14.3 Menjalankan sebagian tes
 
 Untuk memeriksa satu bagian saja, tambahkan `--filter` dengan kata kunci nama tes, misalnya:
 
@@ -2050,7 +2363,7 @@ Untuk memeriksa satu bagian saja, tambahkan `--filter` dengan kata kunci nama te
 php artisan test --compact --filter="order"
 ```
 
-## 14. Jika Ada Masalah
+## 15. Jika Ada Masalah
 
 **Halaman tidak bisa dibuka atau muncul "gagal terhubung".** Pastikan perintah `php artisan serve --port=8001` masih berjalan di terminal dan alamatnya `http://localhost:8001/admin`.
 
@@ -2090,9 +2403,9 @@ php artisan test --compact --filter="order"
 
 **Tes otomatis gagal terhubung atau berhenti tanpa keluaran.** Pastikan basis data `dss_test` sudah dibuat dan MySQL menyala. Bila MySQL mati, tes bisa diam lama tanpa pesan apa pun sebelum akhirnya gagal.
 
-## 15. Lampiran: Ringkasan Hak Akses
+## 16. Lampiran: Ringkasan Hak Akses
 
-Ringkasan berikut berlaku untuk fitur yang sudah ada sampai Fase 10, dan seluruhnya diperiksa oleh tes matriks hak akses (Uji 10.1).
+Ringkasan berikut berlaku untuk fitur yang sudah ada sampai Fase 10 dan Fase 12. Baris sampai Fase 10 diperiksa oleh tes matriks hak akses (Uji 10.1), dan baris Fase 12 oleh tes tiap fitur.
 
 | Kegiatan | Admin | Manajer | Supervisor | Pimpinan |
 |---|---|---|---|---|
@@ -2125,5 +2438,12 @@ Ringkasan berikut berlaku untuk fitur yang sudah ada sampai Fase 10, dan seluruh
 | Lihat Log Aktivitas | Ya | Tidak | Tidak | Ya |
 | Ubah aturan keputusan dan perlindungan order lama | Ya | Tidak | Tidak | Ya |
 | Ubah profil perusahaan, evaluasi terjadwal, dan tampilan | Ya | Tidak | Tidak | Tidak |
-| Terima notifikasi (lihat tabel di Bagian 11.1) | N7 | N2 sampai N3, N5 sampai N10 | N4 | N1, N8 sampai N10 |
+| Terima notifikasi (lihat tabel di Bagian 11.1) | N7 | N2 sampai N3, N5 sampai N12 | N4 | N1, N8 sampai N11 |
 | Ganti nama dan kata sandi sendiri | Ya | Ya | Ya | Ya |
+| Tambah dan ubah tahap produksi, bahan baku, waktu baku, dan daftar bahan produk | Ya | Ya | Tidak | Tidak |
+| Terima atau koreksi stok bahan | Tidak | Ya | Tidak | Tidak |
+| Catat kehadiran dan hasil harian | Tidak | Ya | Ya | Tidak |
+| Tunda dan lanjutkan order | Tidak | Ya | Ya | Tidak |
+| Timpa kategori pelanggan | Tidak | Ya | Tidak | Ya |
+| Lihat dan kelola survei bobot, lalu terapkan ke kriteria | Tidak | Ya | Tidak | Ya |
+| Nyalakan Wajib lengkap sebelum diajukan | Ya | Tidak | Tidak | Ya |

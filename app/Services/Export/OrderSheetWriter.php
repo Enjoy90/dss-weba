@@ -2,13 +2,11 @@
 
 namespace App\Services\Export;
 
-use App\Models\Criterion;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\ProductionOrder;
 use App\Services\Import\OrderSheetReader;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
@@ -32,9 +30,6 @@ class OrderSheetWriter
         'Tenggat',
         'Harga satuan (Rp)',
         'Status',
-        'Bahan tersedia (%)',
-        'Sisa waktu pengerjaan (jam)',
-        'Progres (%)',
     ];
 
     /**
@@ -57,8 +52,8 @@ class OrderSheetWriter
         $customerCode = $customer?->code ?? 'PLG-001';
         $productCode = $product?->code ?? 'PRD-001';
 
-        $writer->addRow($this->dataRow(['', $customerCode, $productCode, 100, today(), today()->addDays(14), '', 'Antri', 80, 24, 0]));
-        $writer->addRow($this->dataRow(['', $customerCode, $productCode, 250, today()->subDays(2), today()->addDays(21), '', 'Antri', '', '', '']));
+        $writer->addRow($this->dataRow(['', $customerCode, $productCode, 100, today(), today()->addDays(14), '', 'Antri']));
+        $writer->addRow($this->dataRow(['', $customerCode, $productCode, 250, today()->subDays(2), today()->addDays(21), '', 'Antri']));
 
         $writer->addNewSheetAndMakeItCurrent()->setName('Petunjuk');
 
@@ -71,7 +66,7 @@ class OrderSheetWriter
 
     /**
      * A sample file for trying the import with the demo data: twenty good rows and two broken ones.
-     * The broken rows are row 22 (unknown customer) and row 23 (deadline before entry date and material above 100).
+     * The broken rows are row 22 (unknown customer) and row 23 (deadline before entry date).
      */
     public function writeSample(string $path): void
     {
@@ -87,12 +82,12 @@ class OrderSheetWriter
             $writer->addRow($this->dataRow([
                 '', $customers[$n % 5], $products[$n % 4], 60 + $n * 5,
                 today()->subDays($n % 6), today()->addDays(5 + $n), '',
-                $n % 4 === 0 ? 'Dikerjakan' : 'Antri', 40 + $n * 2, 10 + $n * 3, $n * 3,
+                $n % 4 === 0 ? 'Dikerjakan' : 'Antri',
             ]));
         }
 
-        $writer->addRow($this->dataRow(['', 'PLG-XYZ', 'PRD-001', 100, today(), today()->addDays(10), '', 'Antri', '', '', '']));
-        $writer->addRow($this->dataRow(['', 'PLG-001', 'PRD-002', 80, today()->addDays(10), today(), '', 'Antri', 130, '', '']));
+        $writer->addRow($this->dataRow(['', 'PLG-XYZ', 'PRD-001', 100, today(), today()->addDays(10), '', 'Antri']));
+        $writer->addRow($this->dataRow(['', 'PLG-001', 'PRD-002', 80, today()->addDays(10), today(), '', 'Antri']));
 
         $writer->close();
     }
@@ -108,25 +103,18 @@ class OrderSheetWriter
 
         $writer->addRow($this->headerRow([...self::TEMPLATE_COLUMNS, ...self::EXTRA_COLUMNS]));
 
-        $criteria = Criterion::query()->whereIn('code', ['C3', 'C4', 'C5'])->pluck('id', 'code');
-
-        foreach ($query->with(['customer', 'product', 'assessments'])->get() as $order) {
-            $writer->addRow($this->dataRow($this->orderCells($order, $criteria)));
+        foreach ($query->with(['customer', 'product'])->get() as $order) {
+            $writer->addRow($this->dataRow($this->orderCells($order)));
         }
 
         $writer->close();
     }
 
     /**
-     * @param  Collection<string, int>  $criteria  criterion id by code
      * @return array<int, mixed>
      */
-    private function orderCells(ProductionOrder $order, $criteria): array
+    private function orderCells(ProductionOrder $order): array
     {
-        $manual = fn (string $code): ?float => $criteria->has($code)
-            ? ($order->assessments->firstWhere('criterion_id', $criteria[$code])?->raw_value === null ? null : (float) $order->assessments->firstWhere('criterion_id', $criteria[$code])->raw_value)
-            : null;
-
         return [
             $order->number,
             $order->customer->code,
@@ -136,9 +124,6 @@ class OrderSheetWriter
             $order->deadline_date,
             $order->unit_price === null ? '' : (float) $order->unit_price,
             $order->status->label(),
-            $manual('C3'),
-            $manual('C4'),
-            $manual('C5'),
             $order->customer->name,
             $order->product->name,
             $order->status->isOpen() ? $order->daysLeft() : '',
@@ -190,11 +175,12 @@ class OrderSheetWriter
             '  Jumlah berupa bilangan bulat lebih dari 0.',
             '  Tanggal masuk dan Tenggat berupa tanggal Excel atau tulisan hari/bulan/tahun, misalnya 25/12/2026. Tenggat tidak boleh sebelum tanggal masuk.',
             '',
-            'Kolom boleh kosong: Nomor order, Harga satuan, Status, Bahan tersedia, Sisa waktu pengerjaan, Progres.',
+            'Kolom boleh kosong: Nomor order, Harga satuan, Status.',
             '  Nomor order kosong berarti nomor dibuat otomatis. Nomor yang sudah ada dipakai untuk memperbarui order bila Anda memilih mode perbarui.',
             '  Harga satuan kosong berarti memakai harga dari produk.',
             '  Status berisi salah satu dari: Antri, Dikerjakan, Selesai, Dibatalkan. Kosong berarti Antri.',
-            '  Bahan tersedia dan Progres berupa persen 0 sampai 100. Sisa waktu pengerjaan berupa jam, tidak boleh negatif.',
+            '  Kesiapan bahan, sisa waktu kerja, dan progres tidak diisi di sini. Sistem menghitungnya dari stok bahan, kehadiran tenaga kerja, dan hasil produksi per tahap.',
+            '  Status Ditunda tidak bisa diberikan lewat impor. Tunda order dari aplikasi supaya alasannya tercatat.',
             '',
             'Saat memperbarui order yang sudah ada, kolom wajib selalu menimpa data lama. Kolom yang boleh kosong dibiarkan seperti semula bila Anda mengosongkannya.',
         ];

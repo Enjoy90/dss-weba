@@ -12,10 +12,10 @@ use App\Models\User;
 use App\Services\AssessmentWriter;
 use App\Services\CriterionWeights;
 use App\Services\Evaluation\EvaluationService;
-use Database\Seeders\CriteriaSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Livewire;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
     Filament::setCurrentPanel('admin');
@@ -48,7 +48,7 @@ it('does not log a login that failed', function (): void {
 });
 
 it('logs a changed assessment value with the old and new value, and nothing when it did not change', function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $order = ProductionOrder::factory()->create();
     $criterion = Criterion::query()->where('code', 'C3')->first();
 
@@ -66,7 +66,7 @@ it('logs a changed assessment value with the old and new value, and nothing when
 });
 
 it('logs an urgency override with its reason', function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $order = ProductionOrder::factory()->create();
     $criterion = Criterion::query()->where('code', 'C2')->first();
 
@@ -78,7 +78,7 @@ it('logs an urgency override with its reason', function (): void {
 });
 
 it('writes the steps of an evaluation in words, with the list of top orders, on the log page', function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     ProductionOrder::factory()->create();
     $evaluation = app(EvaluationService::class)->run($this->manager, name: 'Evaluasi pagi', acknowledgeWarnings: true);
     $other = app(EvaluationService::class)->run($this->manager, name: 'Pagi kedua', acknowledgeWarnings: true);
@@ -103,7 +103,7 @@ it('writes the steps of an evaluation in words, with the list of top orders, on 
 });
 
 it('writes one row with the old and new weight when a weight changes (PRD F14 acceptance)', function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $criteria = Criterion::query()->active()->get();
     $percent = $criteria->mapWithKeys(fn (Criterion $criterion): array => [$criterion->id => $criterion->weightPercent()])->all();
     $first = $criteria->first();
@@ -216,7 +216,7 @@ it('still shows the history of one order to the supervisor', function (): void {
 });
 
 it('logs a changed scale with only the ranges that changed', function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $this->actingAs($this->manager);
     $c1 = Criterion::query()->where('code', 'C1')->firstOrFail();
     ActivityLog::query()->delete();

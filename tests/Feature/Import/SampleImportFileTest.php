@@ -28,7 +28,7 @@ it('builds the sample file the guide uses: twenty good rows and two broken ones'
     expect($broken[0]->row)->toBe(22)
         ->and($broken[0]->messages[0])->toContain('PLG-XYZ')
         ->and($broken[1]->row)->toBe(23)
-        ->and(implode(' ', $broken[1]->messages))->toContain('Tenggat')->toContain('Bahan tersedia');
+        ->and(implode(' ', $broken[1]->messages))->toContain('Tenggat');
 
     $before = ProductionOrder::count();
 

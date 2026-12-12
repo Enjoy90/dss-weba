@@ -8,15 +8,15 @@ use App\Models\Criterion;
 use App\Models\Customer;
 use App\Models\ProductionOrder;
 use App\Models\User;
-use Database\Seeders\CriteriaSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
     Filament::setCurrentPanel('admin');
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $this->criteria = Criterion::query()->get()->keyBy('code');
 });
 

@@ -16,11 +16,11 @@ use App\Services\Report\ReportFormatter;
 use App\Services\Report\ReportPdf;
 use App\Services\Report\ReportTable;
 use App\Services\Report\ReportXlsx;
-use Database\Seeders\CriteriaSeeder;
 use OpenSpout\Reader\XLSX\Reader;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $this->criteria = Criterion::query()->get()->keyBy('code');
     $this->manager = User::factory()->manager()->create();
     $this->path = tempnam(sys_get_temp_dir(), 'rep').'.xlsx';
@@ -114,8 +114,8 @@ it('writes numbers and dates as real numbers and dates', function (): void {
 
     expect($row[0])->toBeInt()
         ->and($row[4])->toBeInstanceOf(DateTimeInterface::class)
-        ->and($row[6])->not->toBeString()
-        ->and($row[7])->toBeInt();
+        ->and($row[7])->not->toBeString()
+        ->and($row[8])->toBeInt();
 });
 
 it('keeps the same numbers in every sheet of the calculation report', function (): void {

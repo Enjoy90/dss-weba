@@ -6,6 +6,7 @@ use App\Models\ActivityLog;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\AssessmentResolver;
+use App\Services\Customers\CustomerCategories;
 use App\Services\Evaluation\EvaluationSettings;
 use App\Services\Report\CompanyProfile;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -28,14 +29,26 @@ final class SystemSettings
 
     public const INCOMPLETE_EXCLUDE = 'exclude';
 
+    public const DEFAULT_WORK_HOURS = 8;
+
+    /**
+     * Monday to Saturday as ISO weekday numbers (1 is Monday, 7 is Sunday).
+     *
+     * @var array<int, int>
+     */
+    public const DEFAULT_WORK_DAYS = [1, 2, 3, 4, 5, 6];
+
     /**
      * Rules of the evaluation and the protection of old orders. The leader may change these.
      *
      * @var array<int, string>
      */
     public const DECISION_KEYS = [
-        'top_n_priority', 'approval_required', 'stale_value_days', 'incomplete_orders',
+        'top_n_priority', 'approval_required', 'stale_value_days', 'incomplete_orders', 'require_complete_to_submit',
         'lock_in_progress', 'max_wait_days', 'held_after_evaluations', 'held_min_days',
+        'work_hours_per_day', 'work_days',
+        'category_orders_5', 'category_orders_4', 'category_orders_3', 'category_orders_2',
+        'category_pairs_5', 'category_pairs_4', 'category_pairs_3', 'category_pairs_2',
     ];
 
     /**
@@ -56,12 +69,16 @@ final class SystemSettings
         return [
             'top_n_priority' => EvaluationSettings::DEFAULT_TOP_N,
             'approval_required' => true,
+            'require_complete_to_submit' => false,
             'stale_value_days' => AssessmentResolver::DEFAULT_STALE_DAYS,
             'incomplete_orders' => self::INCOMPLETE_WORST,
             'lock_in_progress' => true,
             'max_wait_days' => EvaluationSettings::DEFAULT_MAX_WAIT_DAYS,
             'held_after_evaluations' => EvaluationSettings::DEFAULT_HELD_EVALUATIONS,
             'held_min_days' => EvaluationSettings::DEFAULT_HELD_MIN_DAYS,
+            'work_hours_per_day' => self::DEFAULT_WORK_HOURS,
+            'work_days' => self::DEFAULT_WORK_DAYS,
+            ...self::categoryDefaults(),
             'company_name' => CompanyProfile::DEFAULT_NAME,
             'company_address' => null,
             'company_phone' => null,
@@ -70,6 +87,24 @@ final class SystemSettings
             'schedule_time' => self::DEFAULT_SCHEDULE_TIME,
             'near_deadline_days' => self::DEFAULT_NEAR_DEADLINE_DAYS,
         ];
+    }
+
+    /**
+     * The limits of the customer categories as flat settings: category_orders_5 and so on.
+     *
+     * @return array<string, int>
+     */
+    private static function categoryDefaults(): array
+    {
+        $defaults = [];
+
+        foreach (CustomerCategories::DEFAULT_LIMITS as $measure => $scores) {
+            foreach ($scores as $score => $limit) {
+                $defaults["category_{$measure}_{$score}"] = $limit;
+            }
+        }
+
+        return $defaults;
     }
 
     /**
@@ -93,6 +128,31 @@ final class SystemSettings
         return max(1, (int) Setting::get('near_deadline_days', self::DEFAULT_NEAR_DEADLINE_DAYS));
     }
 
+    /**
+     * Working hours of one day, used for the capacity of a step and the estimated finish date (PRD 7.12).
+     */
+    public static function workHoursPerDay(): int
+    {
+        $hours = (int) Setting::get('work_hours_per_day', self::DEFAULT_WORK_HOURS);
+
+        return $hours >= 1 && $hours <= 24 ? $hours : self::DEFAULT_WORK_HOURS;
+    }
+
+    /**
+     * Working days of the week as ISO numbers, sorted. Falls back to Monday to Saturday when nothing valid is saved.
+     *
+     * @return array<int, int>
+     */
+    public static function workDays(): array
+    {
+        $saved = Setting::get('work_days', self::DEFAULT_WORK_DAYS);
+        $days = is_array($saved) ? array_values(array_unique(array_filter(array_map('intval', $saved), fn (int $day): bool => $day >= 1 && $day <= 7))) : [];
+
+        sort($days);
+
+        return $days === [] ? self::DEFAULT_WORK_DAYS : $days;
+    }
+
     public static function scheduleEnabled(): bool
     {
         return filter_var(Setting::get('schedule_enabled', true), FILTER_VALIDATE_BOOLEAN);
@@ -106,6 +166,14 @@ final class SystemSettings
         $time = (string) Setting::get('schedule_time', self::DEFAULT_SCHEDULE_TIME);
 
         return preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time) === 1 ? $time : self::DEFAULT_SCHEDULE_TIME;
+    }
+
+    /**
+     * Whether an evaluation with an incomplete order is held back from submitting (PRD F11 rule 5).
+     */
+    public static function requireCompleteToSubmit(): bool
+    {
+        return filter_var(Setting::get('require_complete_to_submit', false), FILTER_VALIDATE_BOOLEAN);
     }
 
     /**
@@ -134,12 +202,17 @@ final class SystemSettings
         return [
             'top_n_priority' => ['required', 'integer', 'min:1', 'max:50'],
             'approval_required' => ['required', 'boolean'],
+            'require_complete_to_submit' => ['required', 'boolean'],
             'stale_value_days' => ['required', 'integer', 'min:0', 'max:30'],
             'incomplete_orders' => ['required', 'in:'.self::INCOMPLETE_WORST.','.self::INCOMPLETE_EXCLUDE],
             'lock_in_progress' => ['required', 'boolean'],
             'max_wait_days' => ['required', 'integer', 'min:1', 'max:60'],
             'held_after_evaluations' => ['required', 'integer', 'min:1', 'max:20'],
             'held_min_days' => ['required', 'integer', 'min:0', 'max:59'],
+            'work_hours_per_day' => ['required', 'integer', 'min:1', 'max:24'],
+            'work_days' => ['required', 'array', 'min:1'],
+            'work_days.*' => ['integer', 'between:1,7'],
+            ...self::categoryRules(),
             'company_name' => ['nullable', 'string', 'max:120'],
             'company_address' => ['nullable', 'string', 'max:255'],
             'company_phone' => ['nullable', 'string', 'max:40'],
@@ -148,6 +221,20 @@ final class SystemSettings
             'schedule_time' => ['required', 'date_format:H:i'],
             'near_deadline_days' => ['required', 'integer', 'min:1', 'max:14'],
         ];
+    }
+
+    /**
+     * @return array<string, array<int, string>>
+     */
+    private static function categoryRules(): array
+    {
+        $rules = [];
+
+        foreach (array_keys(self::categoryDefaults()) as $key) {
+            $rules[$key] = ['required', 'integer', 'min:1', 'max:1000000'];
+        }
+
+        return $rules;
     }
 
     /**
@@ -161,6 +248,8 @@ final class SystemSettings
             'min' => 'Nilai terlalu kecil (paling kecil :min).',
             'max' => 'Nilai terlalu besar (paling besar :max).',
             'in' => 'Pilihan tidak dikenal.',
+            'array' => 'Pilihan tidak valid.',
+            'between' => 'Hari harus antara 1 dan 7.',
             'date_format' => 'Isi jam dengan format JJ:MM, misalnya 06:00.',
             'boolean' => 'Pilihan tidak valid.',
         ];
@@ -185,7 +274,7 @@ final class SystemSettings
         }
 
         $input = array_intersect_key($input, array_flip($allowed));
-        $rules = array_intersect_key(self::rules(), $input);
+        $rules = array_intersect_key(self::rules(), $input + (isset($input['work_days']) ? ['work_days.*' => true] : []));
         $validated = Validator::make($input, $rules, self::messages())->validate();
 
         $current = self::values();
@@ -195,6 +284,16 @@ final class SystemSettings
             throw ValidationException::withMessages([
                 'held_min_days' => 'Lama menunggu minimal harus lebih pendek dari batas tunggu maksimum ('.(int) $merged['max_wait_days'].' hari), supaya peringatan Tertahan muncul sebelum order dieskalasi.',
             ]);
+        }
+
+        foreach (['orders', 'pairs'] as $measure) {
+            $limits = array_map(fn (int $score): int => (int) $merged["category_{$measure}_{$score}"], [5, 4, 3, 2]);
+
+            if ($limits[0] <= $limits[1] || $limits[1] <= $limits[2] || $limits[2] <= $limits[3]) {
+                throw ValidationException::withMessages([
+                    "category_{$measure}_5" => 'Batas kategori harus makin besar dari kategori 2 ke kategori 5.',
+                ]);
+            }
         }
 
         $changes = [];
@@ -235,8 +334,11 @@ final class SystemSettings
     private static function normalize(string $key, mixed $value): mixed
     {
         return match ($key) {
-            'top_n_priority', 'stale_value_days', 'max_wait_days', 'held_after_evaluations', 'held_min_days', 'near_deadline_days' => (int) $value,
-            'approval_required', 'lock_in_progress', 'schedule_enabled' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
+            'top_n_priority', 'stale_value_days', 'max_wait_days', 'held_after_evaluations', 'held_min_days', 'near_deadline_days', 'work_hours_per_day',
+            'category_orders_5', 'category_orders_4', 'category_orders_3', 'category_orders_2',
+            'category_pairs_5', 'category_pairs_4', 'category_pairs_3', 'category_pairs_2' => (int) $value,
+            'work_days' => collect((array) $value)->map(fn (mixed $day): int => (int) $day)->unique()->sort()->values()->all(),
+            'approval_required', 'require_complete_to_submit', 'lock_in_progress', 'schedule_enabled' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
             'company_name', 'company_address', 'company_phone', 'company_logo' => ($text = trim((string) $value)) === '' ? self::defaults()[$key] : $text,
             default => $value,
         };

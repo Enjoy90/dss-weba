@@ -7,11 +7,14 @@ use App\Enums\RankGroup;
 use App\Enums\UserRole;
 use App\Filament\Pages\AssessmentMatrix;
 use App\Filament\Resources\Evaluations\EvaluationResource;
+use App\Filament\Resources\Materials\MaterialResource;
 use App\Filament\Resources\ProductionOrders\ProductionOrderResource;
 use App\Models\Evaluation;
 use App\Models\EvaluationItem;
+use App\Models\Material;
 use App\Models\ProductionOrder;
 use App\Models\User;
+use App\Services\Evaluation\EvaluationEstimates;
 use App\Services\Evaluation\EvaluationSettings;
 use App\Services\Evaluation\EvaluationWorkflow;
 use Filament\Actions\Action;
@@ -19,8 +22,8 @@ use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * Creates the in-app notifications of PRD chapter 19 (N1 to N10). They are saved for the bell icon in the top bar.
- * Each notification carries its code (N1 to N10) so the list of a user can be told apart and tested.
+ * Creates the in-app notifications of PRD chapter 19 (N1 to N12). They are saved for the bell icon in the top bar.
+ * Each notification carries its code (N1 to N12) so the list of a user can be told apart and tested.
  */
 class EvaluationNotifier
 {
@@ -76,9 +79,59 @@ class EvaluationNotifier
             $this->send('N9', $deciders, 'Order masuk kelompok eskalasi', count($newlyEscalated).' order menunggu lebih dari '.EvaluationSettings::maxWaitDays().' hari dan dinaikkan: '.$this->numbers($newlyEscalated).'.', 'heroicon-o-arrow-trending-up', 'danger', $url, 'Buka evaluasi');
         }
 
+        $estimatedLate = app(EvaluationEstimates::class)->lateOrders($evaluation);
+
+        if ($estimatedLate !== []) {
+            $this->send('N11', $deciders, 'Ada order diperkirakan telat', count($estimatedLate).' order diperkirakan selesai setelah tenggat pada '.$evaluation->name.': '.$this->lateList($estimatedLate).'.', 'heroicon-o-calendar-days', 'danger', $url, 'Buka evaluasi');
+        }
+
+        $this->lowStock($managers);
+
         if (app(EvaluationWorkflow::class)->planFor($evaluation)->isFull()) {
             $this->send('N10', $deciders, 'Slot Prioritas Utama penuh', 'Order terkunci dan dieskalasi sudah memakai semua '.($evaluation->top_n ?? EvaluationSettings::topN()).' slot, jadi pesanan baru tidak kebagian label. Jumlah prioritas perlu ditinjau.', 'heroicon-o-exclamation-circle', 'warning', $url, 'Buka evaluasi');
         }
+    }
+
+    /**
+     * Materials whose stock is below the minimum, for the manager (N12), with the lead time to order them again.
+     *
+     * @param  Collection<int, User>  $managers
+     */
+    private function lowStock(Collection $managers): void
+    {
+        $low = Material::query()
+            ->where('is_active', true)
+            ->whereColumn('stock_quantity', '<', 'minimum_stock')
+            ->orderBy('name')
+            ->get();
+
+        if ($low->isEmpty()) {
+            return;
+        }
+
+        $shown = $low->take(5)->map(fn (Material $material): string => $material->name.' (lead time '.$material->lead_time_days.' hari)')->implode(', ');
+        $more = $low->count() - min(5, $low->count());
+
+        $this->send('N12', $managers, 'Stok bahan di bawah minimum', $low->count().' bahan perlu dipesan: '.$shown.($more > 0 ? ' dan '.$more.' lainnya' : '').'.', 'heroicon-o-archive-box', 'warning', MaterialResource::getUrl('index', panel: self::PANEL), 'Buka Bahan Baku dan Stok');
+    }
+
+    /**
+     * The first five late orders as "ORD-1 (telat 3 hari)".
+     *
+     * @param  array<int, int>  $late  days late keyed by order id
+     */
+    private function lateList(array $late): string
+    {
+        $numbers = ProductionOrder::query()->whereIn('id', array_keys($late))->pluck('number', 'id');
+        $items = [];
+
+        foreach (array_slice($late, 0, 5, true) as $orderId => $days) {
+            $items[] = ($numbers[$orderId] ?? '?').' (telat '.$days.' hari)';
+        }
+
+        $more = count($late) - count($items);
+
+        return implode(', ', $items).($more > 0 ? ' dan '.$more.' lainnya' : '');
     }
 
     /**

@@ -17,12 +17,12 @@ use App\Models\User;
 use App\Services\Evaluation\EvaluationAdjuster;
 use App\Services\Evaluation\EvaluationService;
 use App\Services\Evaluation\EvaluationWorkflow;
-use Database\Seeders\CriteriaSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $this->criteria = Criterion::query()->get()->keyBy('code');
     $this->manager = User::factory()->manager()->create();
     $this->leader = User::factory()->leader()->create();
@@ -457,4 +457,46 @@ it('allows moving inside the locked group and an escalated order above a locked 
 
     expect(flowItem($evaluation, $escalated)->final_rank)->toBe(1)
         ->and($lockedA->exists && $lockedB->exists)->toBeTrue();
+});
+
+it('holds back an evaluation with an incomplete order when complete is required before submitting', function (): void {
+    flowOrder();
+    $incomplete = ProductionOrder::factory()->dueInDays(5)->create();
+    Setting::put('require_complete_to_submit', true);
+    $evaluation = app(EvaluationService::class)->run($this->manager, acknowledgeWarnings: true);
+
+    try {
+        app(EvaluationWorkflow::class)->submit($evaluation, $this->manager);
+        $this->fail('The submit should have been refused.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors()['evaluation'][0])->toContain($incomplete->number)->toContain('belum lengkap');
+    }
+
+    expect($evaluation->fresh()->status)->toBe(EvaluationStatus::Draft);
+});
+
+it('does not apply a draft with an incomplete order directly when complete is required', function (): void {
+    flowOrder();
+    ProductionOrder::factory()->dueInDays(5)->create();
+    Setting::put('approval_required', false);
+    Setting::put('require_complete_to_submit', true);
+    $evaluation = app(EvaluationService::class)->run($this->manager, acknowledgeWarnings: true);
+
+    flowInvalid(fn () => app(EvaluationWorkflow::class)->apply($evaluation, $this->manager), 'evaluation');
+
+    expect($evaluation->fresh()->status)->toBe(EvaluationStatus::Draft);
+});
+
+it('lets a complete evaluation go on when complete is required, and an incomplete one when it is not', function (): void {
+    flowOrder();
+    $evaluation = flowEvaluate();
+    Setting::put('require_complete_to_submit', true);
+
+    expect(app(EvaluationWorkflow::class)->submit($evaluation, $this->manager)->status)->toBe(EvaluationStatus::Submitted);
+
+    ProductionOrder::factory()->dueInDays(5)->create();
+    Setting::put('require_complete_to_submit', false);
+    $second = app(EvaluationService::class)->run($this->manager, acknowledgeWarnings: true);
+
+    expect(app(EvaluationWorkflow::class)->submit($second, $this->manager)->status)->toBe(EvaluationStatus::Submitted);
 });

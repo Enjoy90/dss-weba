@@ -1,9 +1,9 @@
 <?php
 
+use App\Enums\AssessmentSource;
 use App\Enums\Completeness;
 use App\Filament\Pages\AssessmentMatrix;
 use App\Models\Assessment;
-use App\Models\AssessmentHistory;
 use App\Models\Criterion;
 use App\Models\ProductionOrder;
 use App\Models\User;
@@ -17,15 +17,15 @@ beforeEach(function (): void {
     $this->seed(DatabaseSeeder::class);
 });
 
-it('fills the open demo orders with manual values and only for manual criteria', function (): void {
-    $codes = Assessment::query()->with('criterion')->get()->pluck('criterion.code')->unique()->sort()->values()->all();
+it('stores nothing by hand except the urgency overrides, because C3 to C5 come from production data', function (): void {
+    $codes = Assessment::query()->with('criterion')->get()->pluck('criterion.code')->unique()->values()->all();
 
-    expect($codes)->toBe(['C2', 'C3', 'C4', 'C5'])
-        ->and(Assessment::count())->toBe(57);
+    expect($codes)->toBe(['C2'])
+        ->and(Assessment::count())->toBe(2);
 });
 
 it('leaves automatic criteria out of the stored data', function (): void {
-    $automatic = Criterion::query()->whereIn('code', ['C1', 'C6', 'C7'])->pluck('id');
+    $automatic = Criterion::query()->whereIn('code', ['C1', 'C3', 'C4', 'C5', 'C6', 'C7'])->pluck('id');
 
     expect(Assessment::query()->whereIn('criterion_id', $automatic)->count())->toBe(0);
 });
@@ -38,30 +38,30 @@ it('covers complete, incomplete and stale orders so every marker shows in the de
         ->map(fn (ProductionOrder $order): Completeness => $resolver->completeness($resolver->resolveAll($order, $criteria)))
         ->countBy(fn (Completeness $state): string => $state->value);
 
-    expect($states['incomplete'])->toBeGreaterThanOrEqual(3)
+    expect($states['incomplete'])->toBe(4)
         ->and($states['stale'])->toBeGreaterThanOrEqual(3)
         ->and($states['complete'])->toBeGreaterThanOrEqual(10)
         ->and($states->sum())->toBe(21);
 });
 
-it('includes urgency overrides with their reasons and some value history', function (): void {
+it('includes urgency overrides with their reasons', function (): void {
     $overrides = Assessment::query()->where('is_overridden', true)->get();
 
     expect($overrides)->toHaveCount(2)
-        ->and($overrides->every(fn (Assessment $assessment): bool => filled($assessment->override_reason)))->toBeTrue()
-        ->and(AssessmentHistory::count())->toBeGreaterThan(Assessment::count() - 1);
+        ->and($overrides->every(fn (Assessment $assessment): bool => filled($assessment->override_reason)))->toBeTrue();
 });
 
-it('has an order that was never assessed and one with a single empty value', function (): void {
+it('has orders of a product without a list of materials whose readiness cannot be worked out', function (): void {
     $year = today()->format('Y');
-    $c4 = Criterion::query()->where('code', 'C4')->firstOrFail();
+    $resolver = AssessmentResolver::make();
+    $criteria = Criterion::query()->active()->ordered()->with('scales')->get()->keyBy('code');
 
-    $never = ProductionOrder::query()->where('number', "ORD-{$year}-0018")->firstOrFail();
-    $blank = ProductionOrder::query()->where('number', "ORD-{$year}-0013")->firstOrFail();
+    $order = ProductionOrder::query()->with(['customer', 'assessments'])->where('number', "ORD-{$year}-0014")->firstOrFail();
+    $values = $resolver->resolveAll($order, $criteria->values())->keyBy(fn ($value): string => $value->criterion->code);
 
-    expect(Assessment::query()->where('production_order_id', $never->id)->count())->toBe(0)
-        ->and(Assessment::query()->where('production_order_id', $blank->id)->where('criterion_id', $c4->id)->exists())->toBeFalse()
-        ->and(Assessment::query()->where('production_order_id', $blank->id)->count())->toBe(2);
+    expect($values['C3']->source)->toBe(AssessmentSource::Empty)
+        ->and($values['C4']->source)->toBe(AssessmentSource::Automatic)
+        ->and($values['C5']->source)->toBe(AssessmentSource::Automatic);
 });
 
 it('shows the matrix with data for the manager and the supervisor', function (): void {
@@ -71,7 +71,6 @@ it('shows the matrix with data for the manager and the supervisor', function ():
         Livewire::test(AssessmentMatrix::class)
             ->assertOk()
             ->assertCountTableRecords(21)
-            ->assertSee('Belum diisi')
             ->assertSee('perlu diperbarui');
     }
 });
@@ -84,5 +83,5 @@ it('filters the demo data down to the incomplete and the stale orders', function
         ->assertCountTableRecords(4)
         ->removeTableFilter('incomplete')
         ->filterTable('stale', true)
-        ->assertCountTableRecords(4);
+        ->assertCountTableRecords(3);
 });

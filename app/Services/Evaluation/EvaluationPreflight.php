@@ -4,6 +4,7 @@ namespace App\Services\Evaluation;
 
 use App\Models\Criterion;
 use App\Models\ProductionOrder;
+use App\Services\AssessmentResolver;
 use App\Services\ResolvedValue;
 use Illuminate\Support\Collection;
 
@@ -21,6 +22,7 @@ final class EvaluationPreflight
      * @param  Collection<int, ProductionOrder>  $orders  open orders with customer, product and assessments
      * @param  array<int, Collection<int, ResolvedValue>>  $resolved  values per order id, keyed by criterion id
      * @param  array<int, array{order_id: int, number: string, criteria: array<int, string>}>  $excluded  incomplete orders left out because the setting says so
+     * @param  AssessmentResolver|null  $resolver  the resolver that read the orders, so its production figures can be used again
      */
     public function __construct(
         public readonly array $blockers,
@@ -30,6 +32,7 @@ final class EvaluationPreflight
         public readonly Collection $orders,
         public readonly array $resolved,
         public readonly array $excluded = [],
+        public readonly ?AssessmentResolver $resolver = null,
     ) {}
 
     public function canRun(): bool

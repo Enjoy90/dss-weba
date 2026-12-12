@@ -49,17 +49,13 @@ it('keeps supervisor and leader from adding or editing customers', function (): 
     }
 });
 
-it('requires a unique code and an urgency between 1 and 5', function (): void {
+it('requires a unique code', function (): void {
     $this->actingAs(User::factory()->manager()->create());
     Customer::factory()->create(['code' => 'PLG-001']);
 
     Livewire::test(ManageCustomers::class)
-        ->callAction('create', ['code' => 'PLG-001', 'name' => 'Duplikat', 'urgency_level' => 3])
+        ->callAction('create', ['code' => 'PLG-001', 'name' => 'Duplikat'])
         ->assertHasFormErrors(['code']);
-
-    Livewire::test(ManageCustomers::class)
-        ->callAction('create', ['code' => 'PLG-002', 'name' => 'Urgensi salah', 'urgency_level' => 9])
-        ->assertHasFormErrors(['urgency_level']);
 });
 
 it('shows the number of active orders per customer', function (): void {

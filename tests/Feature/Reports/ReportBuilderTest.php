@@ -16,11 +16,11 @@ use App\Services\Report\ReportBuilder;
 use App\Services\Report\ReportColumn;
 use App\Services\Report\ReportFormatter;
 use App\Services\Report\ReportTable;
-use Database\Seeders\CriteriaSeeder;
 use Illuminate\Support\Carbon;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $this->criteria = Criterion::query()->get()->keyBy('code');
     $this->manager = User::factory()->manager()->create();
     $this->leader = User::factory()->leader()->create();
@@ -75,7 +75,7 @@ it('builds the ranking report from the saved evaluation in final rank order', fu
         ->and($table->rows)->toHaveCount(4)
         ->and(array_column($table->rows, 0))->toBe($items->pluck('final_rank')->all())
         ->and(array_column($table->rows, 1))->toBe($items->map(fn ($item) => $item->order_snapshot['number'])->all())
-        ->and(round($table->rows[0][6], 6))->toBe(round((float) $items[0]->score, 6))
+        ->and(round($table->rows[0][7], 6))->toBe(round((float) $items[0]->score, 6))
         ->and($document->meta['Evaluasi'])->toBe($evaluation->name)
         ->and($document->meta['Order dihitung'])->toBe('4')
         ->and($document->printedBy)->toBe($this->manager->name);
@@ -89,8 +89,8 @@ it('shows a manual adjustment and its reason in the ranking report', function ()
     $table = repTable($this->builder->ranking($evaluation->fresh(), $this->manager)->tables, 'Peringkat prioritas');
 
     expect($table->rows[0][1])->toBe($item->order_snapshot['number'])
-        ->and($table->rows[0][8])->toBe('Pelanggan kunci minta didahulukan')
-        ->and($table->rows[0][7])->toBeGreaterThan(1)
+        ->and($table->rows[0][9])->toBe('Pelanggan kunci minta didahulukan')
+        ->and($table->rows[0][8])->toBeGreaterThan(1)
         ->and($table->note)->toContain('1 order disesuaikan');
 });
 
@@ -223,10 +223,10 @@ it('recaps the orders of a period per status and per customer with totals', func
     $status = repTable($document->tables, 'Rekap per status');
     $customer = repTable($document->tables, 'Rekap per pelanggan');
 
-    expect($status->rows)->toBe([['Antri', 1, 100], ['Dikerjakan', 1, 30], ['Selesai', 1, 50], ['Dibatalkan', 0, 0]])
+    expect($status->rows)->toBe([['Antri', 1, 100], ['Dikerjakan', 1, 30], ['Ditunda', 0, 0], ['Selesai', 1, 50], ['Dibatalkan', 0, 0]])
         ->and($status->totals)->toBe(['Total', 3, 180])
-        ->and($customer->rows)->toBe([['Alfa Retail', 2, 1, 0, 1, 0, 150], ['Beta Toko', 1, 0, 1, 0, 0, 30]])
-        ->and($customer->totals)->toBe(['Total', 3, 1, 1, 1, 0, 180])
+        ->and($customer->rows)->toBe([['Alfa Retail', 2, 1, 0, 0, 1, 0, 150], ['Beta Toko', 1, 0, 1, 0, 0, 0, 30]])
+        ->and($customer->totals)->toBe(['Total', 3, 1, 1, 0, 1, 0, 180])
         ->and($document->meta['Jumlah order'])->toBe('3');
 });
 

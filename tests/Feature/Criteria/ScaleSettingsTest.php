@@ -3,13 +3,13 @@
 use App\Filament\Pages\ScaleSettings;
 use App\Models\Criterion;
 use App\Models\User;
-use Database\Seeders\CriteriaSeeder;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
     Filament::setCurrentPanel('admin');
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
 });
 
 function scaleRowsFor(array $triples): array

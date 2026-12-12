@@ -226,103 +226,80 @@ def usecase():
     save(fig, 'usecase.png')
 
 
-# ------------------------------------------------------------------ 4. ERD
+# ------------------------------------------------------------------ 4. ERD dan 5. LRS
+# Satu rancangan tata letak dipakai untuk keduanya: (kolom, baris) di kisi, judul dan isi untuk ERD dan LRS.
+ENTITAS = {
+    'cust': ((0, 0), 'PELANGGAN', ['id (PK)', 'kode', 'nama', 'kategori urgensi', 'aktif'], 'customers', ['PK id', 'code', 'name', 'urgency_level', 'urgency_overridden'], False),
+    'order': ((1, 0), 'ORDER PRODUKSI', ['id (PK)', 'nomor', 'jumlah', 'tenggat', 'status'], 'production_orders', ['PK id', 'number', 'FK customer_id', 'FK product_id', 'deadline_date', 'status'], True),
+    'hasil': ((2, 0), 'HASIL PRODUKSI', ['id (PK)', 'tanggal', 'jumlah pasang'], 'production_outputs', ['PK id', 'FK production_order_id', 'FK production_stage_id', 'output_date', 'quantity'], True),
+    'tahap': ((3, 0), 'TAHAP PRODUKSI', ['id (PK)', 'kode', 'nama', 'urutan'], 'production_stages', ['PK id', 'code', 'name', 'sort'], False),
+    'hadir': ((4, 0), 'KEHADIRAN TAHAP', ['id (PK)', 'tanggal', 'jumlah hadir'], 'stage_attendances', ['PK id', 'FK production_stage_id', 'work_date', 'workers_present'], False),
+    'prod': ((1, 1), 'PRODUK', ['id (PK)', 'kode', 'nama', 'harga', 'aktif'], 'products', ['PK id', 'code', 'name', 'unit_price'], False),
+    'wb': ((2, 1), 'WAKTU BAKU', ['id (PK)', 'menit per pasang'], 'product_stage_times', ['PK id', 'FK product_id', 'FK production_stage_id', 'minutes_per_unit'], False),
+    'item': ((1, -1), 'ITEM EVALUASI', ['id (PK)', 'skor', 'peringkat', 'perkiraan selesai'], 'evaluation_items', ['PK id', 'FK evaluation_id', 'FK production_order_id', 'score', 'final_rank', 'estimate'], True),
+    'ev': ((2, -1), 'EVALUASI', ['id (PK)', 'nama', 'waktu', 'pemicu', 'status'], 'evaluations', ['PK id', 'name', 'status', 'FK evaluated_by', 'FK approved_by'], False),
+    'penil': ((0, 1), 'PENILAIAN', ['id (PK)', 'nilai asli', 'sumber', 'waktu'], 'assessments', ['PK id', 'FK production_order_id', 'FK criterion_id', 'raw_value'], True),
+    'krit': ((0, 2), 'KRITERIA', ['id (PK)', 'kode', 'nama', 'arah', 'bobot'], 'criteria', ['PK id', 'code', 'value_source', 'importance', 'weight'], False),
+    'skala': ((0, 3), 'SKALA KRITERIA', ['id (PK)', 'skor 1..5', 'batas bawah', 'batas atas'], 'criterion_scales', ['PK id', 'FK criterion_id', 'score', 'lower_bound', 'upper_bound'], False),
+    'dbahan': ((1, 2), 'DAFTAR BAHAN', ['id (PK)', 'jumlah per pasang'], 'product_materials', ['PK id', 'FK product_id', 'FK material_id', 'FK production_stage_id', 'quantity_per_unit'], False),
+    'bahan': ((2, 2), 'BAHAN BAKU', ['id (PK)', 'kode', 'nama', 'lead time', 'stok minimum'], 'materials', ['PK id', 'code', 'lead_time_days', 'minimum_stock', 'stock_quantity'], False),
+    'mutasi': ((3, 2), 'MUTASI STOK', ['id (PK)', 'jenis', 'jumlah', 'tanggal'], 'material_movements', ['PK id', 'FK material_id', 'FK production_output_id', 'type', 'quantity'], False),
+    'jaw': ((1, 3), 'JAWABAN SURVEI', ['id (PK)', 'kepentingan 1..5'], 'weight_survey_answers', ['PK id', 'FK respondent_id', 'FK criterion_id', 'importance'], False),
+    'resp': ((2, 3), 'RESPONDEN', ['id (PK)', 'nama', 'jabatan'], 'weight_survey_respondents', ['PK id', 'FK weight_survey_id', 'name', 'position'], False),
+    'survei': ((3, 3), 'SURVEI BOBOT', ['id (PK)', 'nama', 'tanggal', 'status'], 'weight_surveys', ['PK id', 'name', 'survey_date', 'status'], False),
+}
+
+# (sisi satu, sisi banyak, label)
+HUBUNGAN = [
+    ('cust', 'order', ''), ('prod', 'order', ''), ('order', 'penil', ''), ('krit', 'penil', ''),
+    ('krit', 'skala', ''), ('ev', 'item', ''), ('order', 'item', ''), ('order', 'hasil', ''), ('tahap', 'hasil', ''),
+    ('tahap', 'hadir', ''), ('prod', 'wb', ''), ('tahap', 'wb', ''), ('prod', 'dbahan', ''), ('bahan', 'dbahan', ''),
+    ('bahan', 'mutasi', ''), ('hasil', 'mutasi', ''), ('survei', 'resp', ''), ('resp', 'jaw', ''), ('krit', 'jaw', ''),
+]
+
+
+def kisi(lrs_mode):
+    fig, ax = new(13.5, 12.5)
+    gx, gy = 5.6, 3.6
+    ax.set_xlim(-2.4, 4 * gx + 2.4)
+    ax.set_ylim(-3 * gy - 2.2, gy + 2.2)
+    kotak = {}
+    for kunci, (pos, judul_e, isi_e, judul_l, isi_l, tebal) in ENTITAS.items():
+        judul, isi = (judul_l, isi_l) if lrs_mode else (judul_e, isi_e)
+        w = 4.2 if lrs_mode else 3.7
+        h = 0.5 + 0.32 * len(isi) + 0.4
+        cx, cy = pos[0] * gx, -pos[1] * gy
+        box(ax, cx, cy, w, h, '\n'.join(isi), title=judul, fill=FILL if tebal else WHITE, fs=7.1, align='left')
+        kotak[kunci] = (cx, cy, w, h)
+
+    def tepi(k, tx, ty):
+        cx, cy, w, h = kotak[k]
+        dx, dy = tx - cx, ty - cy
+        skala = min((w / 2) / abs(dx) if dx else 1e9, (h / 2) / abs(dy) if dy else 1e9)
+        return cx + dx * skala, cy + dy * skala
+
+    for satu, banyak, label in HUBUNGAN:
+        a, b = kotak[satu], kotak[banyak]
+        x1, y1 = tepi(satu, b[0], b[1])
+        x2, y2 = tepi(banyak, a[0], a[1])
+        ax.plot([x1, x2], [y1, y2], color=GRAY, lw=0.9, zorder=1)
+        panjang = max(((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5, 1e-6)
+        ux, uy = (x2 - x1) / panjang, (y2 - y1) / panjang
+        for (px, py, t) in ((x1 + ux * 0.38, y1 + uy * 0.38, '1'), (x2 - ux * 0.38, y2 - uy * 0.38, 'M')):
+            ax.text(px, py, t, fontsize=8, ha='center', va='center', color=INK, zorder=5,
+                    bbox=dict(boxstyle='round,pad=0.08', fc=WHITE, ec='none'))
+        if label:
+            ax.text((x1 + x2) / 2, (y1 + y2) / 2, label, fontsize=7.5, ha='center', va='center', color=INK, zorder=4,
+                    bbox=dict(boxstyle='round,pad=0.1', fc=WHITE, ec='none'))
+    return fig
+
+
 def erd():
-    fig, ax = new(10.5, 8.6)
-    ax.set_xlim(0, 15)
-    ax.set_ylim(0, 12)
-
-    def ent(cx, cy, title, attrs, w=3.0, fill=WHITE):
-        h = 0.5 + 0.34 * len(attrs) + 0.5
-        box(ax, cx, cy, w, h, '\n'.join(attrs), title=title, fill=fill, fs=7.6, align='left')
-        return (cx, cy, w, h)
-
-    pel = ent(2.3, 10.4, 'PELANGGAN', ['id (PK)', 'kode', 'nama', 'urgensi', 'aktif'])
-    pro = ent(12.7, 10.4, 'PRODUK', ['id (PK)', 'kode', 'nama', 'harga', 'aktif'])
-    order = ent(7.5, 8.2, 'ORDER PRODUKSI', ['id (PK)', 'nomor', 'jumlah', 'tenggat', 'status', 'prioritas'], w=3.4, fill=FILL)
-    krit = ent(2.1, 5.0, 'KRITERIA', ['id (PK)', 'kode', 'nama', 'arah', 'bobot'])
-    skala = ent(2.1, 1.6, 'SKALA KRITERIA', ['id (PK)', 'skor 1..5', 'batas bawah', 'batas atas'])
-    nil = ent(7.5, 4.4, 'PENILAIAN', ['id (PK)', 'nilai asli', 'sumber', 'waktu'], fill=FILL)
-    ev = ent(12.9, 5.0, 'EVALUASI', ['id (PK)', 'nama', 'waktu', 'pemicu', 'status'])
-    item = ent(12.9, 1.5, 'ITEM EVALUASI', ['id (PK)', 'skor', 'peringkat', 'peringatan'], fill=FILL)
-    peng = ent(7.5, 1.3, 'PENGGUNA', ['id (PK)', 'nama', 'peran', 'aktif'])
-
-    def card(x, y, t):
-        ax.text(x, y, t, fontsize=8.5, ha='center', va='center', color=INK,
-                bbox=dict(boxstyle='round,pad=0.08', fc=WHITE, ec='none'), zorder=5)
-
-    def hh(e):
-        return e[3] / 2
-
-    def hw(e):
-        return e[2] / 2
-    # PELANGGAN 1 -- M ORDER
-    line(ax, pel[0] + hw(pel), pel[1] - 0.8, order[0] - hw(order), order[1] + 0.9, 'memesan', color=GRAY)
-    card(pel[0] + hw(pel) + 0.2, pel[1] - 0.9, '1'); card(order[0] - hw(order) - 0.2, order[1] + 1.0, 'M')
-    # PRODUK 1 -- M ORDER
-    line(ax, pro[0] - hw(pro), pro[1] - 0.8, order[0] + hw(order), order[1] + 0.9, 'memesan', color=GRAY)
-    card(pro[0] - hw(pro) - 0.2, pro[1] - 0.9, '1'); card(order[0] + hw(order) + 0.2, order[1] + 1.0, 'M')
-    # ORDER 1 -- M PENILAIAN
-    line(ax, order[0], order[1] - hh(order), nil[0], nil[1] + hh(nil), color=GRAY)
-    card(order[0] + 0.25, order[1] - hh(order) - 0.25, '1'); card(nil[0] + 0.25, nil[1] + hh(nil) + 0.25, 'M')
-    # KRITERIA 1 -- M PENILAIAN
-    line(ax, krit[0] + hw(krit), krit[1] - 0.3, nil[0] - hw(nil), nil[1] + 0.3, color=GRAY)
-    card(krit[0] + hw(krit) + 0.2, krit[1] - 0.2, '1'); card(nil[0] - hw(nil) - 0.2, nil[1] + 0.4, 'M')
-    # KRITERIA 1 -- M SKALA
-    line(ax, krit[0], krit[1] - hh(krit), skala[0], skala[1] + hh(skala), color=GRAY)
-    card(krit[0] + 0.25, krit[1] - hh(krit) - 0.25, '1'); card(skala[0] + 0.25, skala[1] + hh(skala) + 0.25, 'M')
-    # EVALUASI 1 -- M ITEM EVALUASI
-    line(ax, ev[0], ev[1] - hh(ev), item[0], item[1] + hh(item), color=GRAY)
-    card(ev[0] + 0.25, ev[1] - hh(ev) - 0.25, '1'); card(item[0] + 0.25, item[1] + hh(item) + 0.25, 'M')
-    # ORDER 1 -- M ITEM EVALUASI
-    line(ax, order[0] + hw(order), order[1] - 0.4, item[0] - hw(item), item[1] + 0.4, color=GRAY)
-    card(order[0] + hw(order) + 0.2, order[1] - 0.6, '1'); card(item[0] - hw(item) - 0.2, item[1] + 0.5, 'M')
-    # PENGGUNA 1 -- M PENILAIAN (memperbarui)
-    line(ax, peng[0], peng[1] + hh(peng), nil[0], nil[1] - hh(nil), 'memperbarui', color='#9a9a9a')
-    card(peng[0] + 0.25, peng[1] + hh(peng) + 0.2, '1'); card(nil[0] + 0.25, nil[1] - hh(nil) - 0.2, 'M')
-    save(fig, 'erd.png')
+    save(kisi(False), 'erd.png')
 
 
-# ------------------------------------------------------------------ 5. LRS
 def lrs():
-    fig, ax = new(11, 9)
-    ax.set_xlim(0, 16)
-    ax.set_ylim(0, 13)
-
-    def tbl(cx, cy, title, rows, w=3.2, fill=WHITE):
-        h = 0.5 + 0.32 * len(rows) + 0.4
-        box(ax, cx, cy, w, h, '\n'.join(rows), title=title, fill=fill, fs=7.2, align='left')
-        return (cx, cy, w, h)
-
-    cust = tbl(2.2, 11.3, 'customers', ['PK id', 'code', 'name', 'urgency_level'])
-    prod = tbl(13.8, 11.3, 'products', ['PK id', 'code', 'name', 'unit_price'])
-    order = tbl(8.0, 9.0, 'production_orders', ['PK id', 'number', 'FK customer_id', 'FK product_id', 'deadline_date', 'status', 'priority', 'FK created_by'], w=3.8, fill=FILL)
-    assess = tbl(2.4, 5.6, 'assessments', ['PK id', 'FK production_order_id', 'FK criterion_id', 'raw_value'], w=3.6, fill=FILL)
-    hist = tbl(2.4, 1.8, 'assessment_histories', ['PK id', 'FK assessment_id', 'old_value', 'new_value'], w=3.6)
-    crit = tbl(6.6, 2.0, 'criteria', ['PK id', 'code', 'direction', 'weight'])
-    scale = tbl(6.6, 5.6, 'criterion_scales', ['PK id', 'FK criterion_id', 'score', 'lower_bound', 'upper_bound'])
-    item = tbl(13.6, 5.6, 'evaluation_items', ['PK id', 'FK evaluation_id', 'FK production_order_id', 'score', 'system_rank', 'final_rank'], w=3.8, fill=FILL)
-    ev = tbl(13.6, 1.8, 'evaluations', ['PK id', 'name', 'status', 'FK evaluated_by', 'FK approved_by'])
-
-    def rel(a, b, lx='1', mx='M'):
-        line(ax, a[0], a[1], b[0], b[1], color=GRAY)
-    line(ax, cust[0] + 0.5, cust[1] - 1.0, order[0] - 1.2, order[1] + 1.6, color=GRAY)
-    ax.text(cust[0] + 0.7, cust[1] - 1.2, '1', fontsize=8); ax.text(order[0] - 1.4, order[1] + 1.5, 'M', fontsize=8)
-    line(ax, prod[0] - 0.5, prod[1] - 1.0, order[0] + 1.2, order[1] + 1.6, color=GRAY)
-    ax.text(prod[0] - 0.7, prod[1] - 1.2, '1', fontsize=8); ax.text(order[0] + 1.4, order[1] + 1.5, 'M', fontsize=8)
-    line(ax, order[0] - 1.9, order[1] - 1.73, assess[0] + 1.6, assess[1] + 1.1, color=GRAY)
-    ax.text(order[0] - 2.1, order[1] - 2.0, '1', fontsize=8); ax.text(assess[0] + 1.75, assess[1] + 1.0, 'M', fontsize=8)
-    line(ax, assess[0], assess[1] - 1.1, hist[0], hist[1] + 1.09, color=GRAY)
-    ax.text(assess[0] + 0.2, assess[1] - 1.3, '1', fontsize=8); ax.text(hist[0] + 0.25, hist[1] + 1.35, 'M', fontsize=8)
-    line(ax, crit[0], crit[1] + 1.0, scale[0], scale[1] - 1.2, color=GRAY)
-    ax.text(crit[0] + 0.2, crit[1] + 1.1, '1', fontsize=8); ax.text(scale[0] + 0.2, scale[1] - 1.1, 'M', fontsize=8)
-    line(ax, crit[0] - 0.5, crit[1] + 0.9, assess[0], assess[1] - 1.1, color='#b0b0b0')
-    ax.text(crit[0] - 0.8, crit[1] + 1.0, '1', fontsize=8); ax.text(assess[0] - 0.2, assess[1] - 1.2, 'M', fontsize=8)
-    line(ax, order[0] + 1.9, order[1] - 1.73, item[0] - 1.9, item[1] + 1.1, color=GRAY)
-    ax.text(order[0] + 2.1, order[1] - 2.0, '1', fontsize=8); ax.text(item[0] - 1.75, item[1] + 1.35, 'M', fontsize=8)
-    line(ax, ev[0], ev[1] + 1.1, item[0], item[1] - 1.5, color=GRAY)
-    ax.text(ev[0] + 0.2, ev[1] + 1.2, '1', fontsize=8); ax.text(item[0] + 0.2, item[1] - 1.4, 'M', fontsize=8)
-    save(fig, 'lrs.png')
+    save(kisi(True), 'lrs.png')
 
 
 flowchart()

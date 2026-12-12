@@ -18,15 +18,15 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\Evaluation\EvaluationService;
 use App\Services\Evaluation\EvaluationWorkflow;
-use Database\Seeders\CriteriaSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Tests\Support\ManualCriteriaSeeder;
 
 beforeEach(function (): void {
     Filament::setCurrentPanel('admin');
-    $this->seed(CriteriaSeeder::class);
+    $this->seed(ManualCriteriaSeeder::class);
     $this->criteria = Criterion::query()->get()->keyBy('code');
     $this->manager = User::factory()->manager()->create();
     $this->leader = User::factory()->leader()->create();

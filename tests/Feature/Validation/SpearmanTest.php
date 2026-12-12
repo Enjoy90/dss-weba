@@ -7,8 +7,8 @@ use App\Models\ProductionOrder;
 use App\Models\User;
 use App\Services\Evaluation\EvaluationService;
 use App\Services\Validation\SpearmanCorrelation;
-use Database\Seeders\CriteriaSeeder;
 use Illuminate\Support\Facades\Artisan;
+use Tests\Support\ManualCriteriaSeeder;
 
 it('gives 1 for the same order, -1 for the reverse, and the textbook value in between', function (): void {
     $spearman = new SpearmanCorrelation;
@@ -42,7 +42,7 @@ it('names the strength of a correlation', function (): void {
 
 describe('the command', function (): void {
     beforeEach(function (): void {
-        $this->seed(CriteriaSeeder::class);
+        $this->seed(ManualCriteriaSeeder::class);
         $criteria = Criterion::query()->get()->keyBy('code');
 
         foreach ([2, 6, 10, 14, 25] as $due) {
